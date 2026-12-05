@@ -310,11 +310,113 @@
       : { status: 'stopped', stoppedAt: DateUtil.todayYMD() });
   }
 
+  // ---------- Bước 4: đánh giá, sao lưu ----------
+
+  const SATISFACTION = ['Bad', 'OK', 'Good'];
+
+  /** Người dùng tự đánh giá. value = 'Bad' | 'OK' | 'Good' | null (bỏ đánh giá). */
+  async function setSatisfaction(id, value) {
+    if (value !== null && !SATISFACTION.includes(value)) throw new Error('Mức đánh giá không hợp lệ');
+    return touch(id, { satisfaction: value });
+  }
+
+  const BACKUP_APP = 'usage-tracker';
+  const BACKUP_FORMAT = 1;
+  const TABLES = ['categories', 'sources', 'products', 'usageLogs'];
+
+  /** Gom toàn bộ dữ liệu thành 1 object để xuất file JSON. */
+  async function exportData() {
+    const data = {};
+    for (const t of TABLES) data[t] = await db[t].toArray();
+    return {
+      app: BACKUP_APP,
+      format: BACKUP_FORMAT,
+      exportedAt: DateUtil.nowISO(),
+      exportedDate: DateUtil.todayYMD(),
+      counts: Object.fromEntries(TABLES.map((t) => [t, data[t].length])),
+      data,
+    };
+  }
+
+  async function markExported() {
+    await db.meta.put({ key: 'lastExportDate', value: DateUtil.todayYMD() });
+  }
+
+  async function getMeta(key) {
+    const r = await db.meta.get(key);
+    return r ? r.value : null;
+  }
+
+  /**
+   * Kiểm tra file sao lưu. Trả về dữ liệu đã làm sạch, hoặc ném lỗi tiếng Việt.
+   * Không ghi gì vào máy.
+   */
+  function validateBackup(obj) {
+    if (!obj || typeof obj !== 'object' || obj.app !== BACKUP_APP || !obj.data) {
+      throw new Error('File không phải bản sao lưu của Usage Tracker');
+    }
+    if (obj.format > BACKUP_FORMAT) throw new Error('File được tạo từ phiên bản app mới hơn. Hãy cập nhật app trước.');
+    const d = obj.data;
+    for (const t of TABLES) if (!Array.isArray(d[t])) throw new Error('File thiếu dữ liệu "' + t + '"');
+    const hasId = (x) => x && typeof x.id === 'string' && x.id;
+    for (const t of TABLES) if (!d[t].every(hasId)) throw new Error('File có bản ghi "' + t + '" bị thiếu id');
+    if (!d.categories.every((c) => typeof c.name === 'string')) throw new Error('Danh mục bị lỗi tên');
+    if (!d.sources.every((s) => typeof s.name === 'string')) throw new Error('Nguồn mua bị lỗi tên');
+    if (!d.products.every((p) => typeof p.name === 'string' && DateUtil.isValidYMD(p.addedAt))) {
+      throw new Error('Có sản phẩm bị lỗi tên hoặc ngày');
+    }
+    const productIds = new Set(d.products.map((p) => p.id));
+    // Bỏ lượt dùng trùng ngày hoặc trỏ tới sản phẩm không tồn tại (không làm hỏng cả lần nhập).
+    const seen = new Set();
+    const usageLogs = [];
+    let skipped = 0;
+    for (const l of d.usageLogs) {
+      const k = l.productId + '|' + l.usedDate;
+      if (!productIds.has(l.productId) || !DateUtil.isValidYMD(l.usedDate) || seen.has(k)) { skipped++; continue; }
+      seen.add(k);
+      usageLogs.push(l);
+    }
+    return { data: { categories: d.categories, sources: d.sources, products: d.products, usageLogs }, skipped, exportedAt: obj.exportedAt || null };
+  }
+
+  /** Thay TOÀN BỘ dữ liệu bằng dữ liệu đã kiểm tra (một giao dịch: lỗi giữa chừng thì không đổi gì). */
+  async function replaceAll(data) {
+    await db.transaction('rw', db.categories, db.sources, db.products, db.usageLogs, async () => {
+      for (const t of TABLES) {
+        await db[t].clear();
+        await db[t].bulkAdd(data[t]);
+      }
+    });
+  }
+
+  /**
+   * Nhập file sao lưu = GHI ĐÈ. Trước khi ghi đè, tự lưu bản sao dữ liệu hiện tại vào máy
+   * (meta 'preImportBackup') để có thể khôi phục nếu nhập nhầm file.
+   */
+  async function importBackup(obj) {
+    const v = validateBackup(obj);
+    const snapshot = await exportData();
+    await db.meta.put({ key: 'preImportBackup', value: snapshot });
+    await replaceAll(v.data);
+    return { counts: Object.fromEntries(TABLES.map((t) => [t, v.data[t].length])), skipped: v.skipped };
+  }
+
+  /** Khôi phục dữ liệu như trước lần nhập gần nhất. */
+  async function restorePreImport() {
+    const snap = await getMeta('preImportBackup');
+    if (!snap) throw new Error('Không có bản sao trước khi nhập');
+    const v = validateBackup(snap);
+    await replaceAll(v.data);
+    await db.meta.delete('preImportBackup');
+  }
+
   global.AppDB = {
     db, uuid, RULES, DEFAULT_CATEGORIES, DEFAULT_SOURCES,
     requestPersistentStorage, getCounts,
     cleanName, addCategory, addSource, addProduct, updateProduct, deleteProduct,
     markUsed, removeUsage, getUsageStats, getReminders, EMPTY_STATS,
     snoozeReminder, dismissReminder, dismissStopSuggest, setTracking,
+    SATISFACTION, setSatisfaction, exportData, markExported, getMeta,
+    validateBackup, importBackup, restorePreImport,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

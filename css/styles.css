@@ -180,3 +180,31 @@ button.chip.on { background: var(--brand); color: #fff; }
   flex: none; background: #fff; color: var(--brand); font-weight: 700; text-decoration: none;
   padding: 9px 14px; border-radius: 999px; font-size: 15px;
 }
+
+/* ---------- Bước 4 ---------- */
+.tabbar a { font-size: 13px; }
+.sat-pick { display: flex; gap: 8px; margin-bottom: 8px; }
+.sat-btn {
+  flex: 1; border: 2px solid rgba(127,127,127,.25); background: transparent; color: var(--text);
+  border-radius: 12px; padding: 10px 4px; font: inherit; font-size: 15px;
+}
+.sat-pick.small { margin: 8px 0 0; }
+.sat-pick.small .sat-btn { padding: 6px 2px; font-size: 13px; }
+.sat-btn.sat-Good.on { border-color: var(--ok); background: rgba(26,127,55,.12); font-weight: 600; }
+.sat-btn.sat-OK.on { border-color: #8a6d00; background: rgba(200,160,0,.14); font-weight: 600; }
+.sat-btn.sat-Bad.on { border-color: var(--err); background: rgba(198,40,40,.12); font-weight: 600; }
+.sat-tag { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; vertical-align: 2px; }
+.sat-tag.sat-Good { background: rgba(26,127,55,.15); color: var(--ok); }
+.sat-tag.sat-OK { background: rgba(200,160,0,.18); color: #8a6d00; }
+.sat-tag.sat-Bad { background: rgba(198,40,40,.15); color: var(--err); }
+.stats.four { grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+.stats.four > div { padding: 8px 4px; }
+.rv-list { list-style: none; margin: 0; padding: 0; }
+.rv-list li { padding: 10px 0; border-top: 1px solid rgba(127,127,127,.15); }
+.rv-list li:first-child { border-top: 0; }
+.rv-link { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
+.rv-name { font-weight: 600; }
+.rv-meta { font-size: 13px; color: var(--muted); }
+.file-btn { margin: 10px 0 6px; }
+.warn-text { color: var(--warn); }
+.card .btn.block + .btn.block { margin-top: 10px; }

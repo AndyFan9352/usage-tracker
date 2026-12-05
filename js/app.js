@@ -4,12 +4,14 @@
  *   #/p/<id>      Chi tiết sản phẩm, lịch dùng 30 ngày
  *   #/edit/<id>   Sửa / xoá sản phẩm
  *   #/manage      Danh mục & Nguồn
- *   #/info        Thông tin, trạng thái lưu trữ
+ *   #/review      Đánh giá tiêu dùng (người dùng tự đánh giá)
+ *   #/info        Sao lưu (Export/Import JSON), trạng thái lưu trữ
  */
 (function () {
   'use strict';
 
-  const APP_VERSION = '0.3.0 (Bước 3)';
+  const APP_VERSION = '0.4.0 (Bước 4)';
+  const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
   const view = () => $('#view');
@@ -121,7 +123,7 @@
       const st = stats.get(p.id) || A.EMPTY_STATS;
       const canUse = p.status !== 'stopped';
       return '<li class="product" data-id="' + esc(p.id) + '"><a class="p-link" href="#/p/' + esc(p.id) + '">' +
-        '<span class="p-name">' + esc(p.name) + '</span>' +
+        '<span class="p-name">' + esc(p.name) + (p.satisfaction ? ' <span class="sat-tag sat-' + p.satisfaction + '">' + p.satisfaction + '</span>' : '') + '</span>' +
         '<span class="p-meta">' + esc(cat ? cat.name : '?') + ' · ' + esc(src ? src.name : '?') +
           (p.price !== null && p.price !== undefined ? ' · ' + formatPrice(p.price) : '') + '</span>' +
         '<span class="p-usage' + (st.count30 ? '' : ' none') + '">' + usageLine(st) + '</span></a>' +
@@ -238,6 +240,9 @@
         '</div>' +
         (stopped ? '' : '<button id="use-today" class="btn ' + (st.usedToday ? '' : 'primary') + ' block">' + (st.usedToday ? '✓ Đã dùng hôm nay' : 'Dùng hôm nay') + '</button>') +
       '</section>' +
+      '<section class="card"><h2>Bạn thấy món này thế nào?</h2><div class="sat-pick">' +
+        A.SATISFACTION.slice().reverse().map((v) => '<button class="sat-btn sat-' + v + (p.satisfaction === v ? ' on' : '') + '" data-sat="' + v + '">' + SAT_LABEL[v] + '</button>').join('') +
+      '</div><p class="muted small">' + (p.satisfaction ? 'Bấm lại mức đang chọn để bỏ đánh giá.' : 'Chưa đánh giá. Bạn có thể đổi bất cứ lúc nào.') + '</p></section>' +
       '<section class="card"><h2>30 ngày gần nhất</h2>' +
         (stopped ? '' : '<p class="muted small">Bấm vào một ngày để thêm hoặc bỏ lượt dùng.</p>') +
         '<div class="cal-head"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>' +
@@ -265,6 +270,13 @@
       toast('Đã xoá lượt dùng');
       refresh();
     }
+
+    view().querySelectorAll('[data-sat]').forEach((b) => b.addEventListener('click', async () => {
+      const v = b.dataset.sat === p.satisfaction ? null : b.dataset.sat;
+      await A.setSatisfaction(id, v);
+      toast(v ? 'Đã đánh giá ' + v : 'Đã bỏ đánh giá');
+      refresh();
+    }));
 
     const useBtn = $('#use-today');
     if (useBtn) useBtn.addEventListener('click', () => (st.usedToday ? delDay(today) : addDay(today)));
@@ -453,19 +465,119 @@
     wire('add-src', addSource, 'nguồn');
   }
 
-  // ---------------- Thông tin ----------------
+  // ---------------- Đánh giá tiêu dùng ----------------
+  // Hệ thống KHÔNG tự kết luận món nào đáng/không đáng; chỉ gom theo mức người dùng tự chọn + số liệu sử dụng.
+  async function renderReview() {
+    setTab('review', 'Đánh giá');
+    const A = window.AppDB;
+    const today = DateUtil.todayYMD();
+    const includeStopped = sessionStorage.getItem('reviewAll') === '1';
+    const [all, stats] = await Promise.all([A.db.products.toArray(), A.getUsageStats(today)]);
+    const products = all.filter((p) => includeStopped || p.status !== 'stopped');
+    const st = (p) => stats.get(p.id) || A.EMPTY_STATS;
+
+    const groups = [
+      { key: 'Good', title: SAT_LABEL.Good },
+      { key: 'OK', title: SAT_LABEL.OK },
+      { key: 'Bad', title: SAT_LABEL.Bad },
+      { key: null, title: 'Chưa đánh giá' },
+    ].map((g) => {
+      const items = products.filter((p) => (p.satisfaction || null) === g.key)
+        .sort((a, b) => st(b).count30 - st(a).count30 || st(b).total - st(a).total || a.name.localeCompare(b.name, 'vi'));
+      const spent = items.reduce((sum, p) => sum + (p.price || 0), 0);
+      return { ...g, items, spent };
+    });
+
+    const row = (p, rateInline) => {
+      const s = st(p);
+      const perUse = p.price && s.total ? Math.round(p.price / s.total) : null;
+      return '<li data-id="' + esc(p.id) + '"><a href="#/p/' + esc(p.id) + '" class="rv-link">' +
+        '<span class="rv-name">' + esc(p.name) + (p.status === 'stopped' ? ' <span class="tag">ngừng</span>' : '') + '</span>' +
+        '<span class="rv-meta">' + s.count30 + ' lần / 30 ngày · tổng ' + s.total + ' lần' +
+          (p.price !== null && p.price !== undefined ? ' · ' + formatPrice(p.price) : '') +
+          (perUse !== null ? ' · ' + formatPrice(perUse) + '/lượt' : '') + '</span></a>' +
+        (rateInline ? '<div class="sat-pick small">' + A.SATISFACTION.slice().reverse().map((v) =>
+          '<button class="sat-btn sat-' + v + '" data-sat="' + v + '">' + SAT_LABEL[v] + '</button>').join('') + '</div>' : '') +
+        '</li>';
+    };
+
+    const summary = '<div class="stats four">' + groups.map((g) =>
+      '<div><span class="num">' + g.items.length + '</span><span class="lbl">' + (g.key || 'Chưa') + '</span></div>').join('') + '</div>';
+
+    view().innerHTML =
+      '<div class="seg"><button data-all="0" class="' + (includeStopped ? '' : 'on') + '">Đang theo dõi</button>' +
+        '<button data-all="1" class="' + (includeStopped ? 'on' : '') + '">Gồm cả món đã ngừng</button></div>' +
+      '<section class="card">' + summary + '<p class="muted small">Bạn tự đánh giá từng món. Trong mỗi nhóm, món dùng nhiều nhất trong 30 ngày qua đứng đầu.</p></section>' +
+      (products.length ? groups.filter((g) => g.items.length).map((g) =>
+        '<section class="card rv-group"><h2>' + g.title + ' <span class="muted small">(' + g.items.length + (g.spent ? ' món · ' + formatPrice(g.spent) : ' món') + ')</span></h2>' +
+        '<ul class="rv-list">' + g.items.map((p) => row(p, g.key === null)).join('') + '</ul></section>').join('')
+        : '<div class="card empty"><p>Chưa có sản phẩm nào.</p></div>');
+
+    view().querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+      sessionStorage.setItem('reviewAll', b.dataset.all);
+      renderReview();
+    }));
+    view().querySelectorAll('[data-sat]').forEach((b) => b.addEventListener('click', async () => {
+      await A.setSatisfaction(b.closest('[data-id]').dataset.id, b.dataset.sat);
+      toast('Đã đánh giá ' + b.dataset.sat);
+      renderReview();
+    }));
+  }
+
+  // ---------------- Sao lưu + Thông tin ----------------
+  function backupFileName() {
+    return 'usage-tracker-' + DateUtil.todayYMD() + '.json';
+  }
+
+  /** Xuất file: trên iPhone mở bảng Chia sẻ (chọn "Lưu vào Tệp"); nơi khác thì tải file về. */
+  async function shareOrDownload(obj, name) {
+    const json = JSON.stringify(obj, null, 1);
+    const file = new File([json], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: name });
+        return true;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return false; // người dùng bấm huỷ
+        // lỗi khác: thử cách tải về bên dưới
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return true;
+  }
+
   async function renderInfo() {
-    setTab('info', 'Thông tin');
-    const { getCounts, requestPersistentStorage } = window.AppDB;
-    const counts = await getCounts();
-    const persisted = await requestPersistentStorage();
+    setTab('info', 'Sao lưu');
+    const A = window.AppDB;
+    const counts = await A.getCounts();
+    const persisted = await A.requestPersistentStorage();
+    const lastExport = await A.getMeta('lastExportDate');
+    const preImport = await A.getMeta('preImportBackup');
     let persistBadge;
     if (persisted === true) persistBadge = '<span class="badge ok">Đã bật</span>';
     else if (persisted === false) persistBadge = '<span class="badge warn">' + (isStandalone() ? 'Chưa được cấp' : 'Hãy cài ra màn hình chính') + '</span>';
     else persistBadge = '<span class="badge warn">Không hỗ trợ</span>';
 
+    const exportAge = lastExport ? DateUtil.daysBetween(lastExport, DateUtil.todayYMD()) : null;
+
     view().innerHTML =
       (!isStandalone() && isIOS() ? installHint() : '') +
+      '<section class="card"><h2>Sao lưu dữ liệu</h2>' +
+        '<p class="small">Dữ liệu chỉ nằm trên máy này. Hãy xuất file sao lưu định kỳ và trước khi đổi điện thoại.</p>' +
+        '<p class="small ' + (exportAge === null || exportAge > 30 ? 'warn-text' : 'muted') + '">Lần sao lưu gần nhất: ' +
+          (lastExport ? DateUtil.formatVN(lastExport) + (exportAge ? ' (' + exportAge + ' ngày trước)' : ' (hôm nay)') : 'chưa có') + '</p>' +
+        '<button id="btn-export" class="btn primary block">Xuất file sao lưu</button>' +
+        '<label class="btn block file-btn">Nhập file sao lưu…<input id="file-import" type="file" hidden></label>' +
+        '<p class="small muted">Nhập file sẽ <strong>thay toàn bộ</strong> dữ liệu hiện tại. App tự giữ một bản sao dữ liệu cũ để bạn khôi phục nếu nhập nhầm.</p>' +
+        (preImport ? '<button id="btn-restore" class="btn block">Khôi phục dữ liệu trước lần nhập (' + DateUtil.formatVN(preImport.exportedDate) + ')</button>' : '') +
+      '</section>' +
       '<section class="card"><h2>Trạng thái</h2><dl class="status">' +
         '<dt>Cơ sở dữ liệu</dt><dd><span class="badge ok">Hoạt động</span></dd>' +
         '<dt>Lưu trữ lâu dài</dt><dd>' + persistBadge + '</dd></dl></section>' +
@@ -475,6 +587,47 @@
         '<div><span class="num">' + counts.categories + '</span><span class="lbl">Danh mục</span></div>' +
         '<div><span class="num">' + counts.sources + '</span><span class="lbl">Nguồn mua</span></div></div></section>' +
       '<p class="footnote">Phiên bản ' + APP_VERSION + '. Dữ liệu chỉ lưu trên máy này.</p>';
+
+    $('#btn-export').addEventListener('click', async () => {
+      try {
+        const obj = await A.exportData();
+        if (await shareOrDownload(obj, backupFileName())) {
+          await A.markExported();
+          toast('Đã xuất file sao lưu');
+          renderInfo();
+        }
+      } catch (err) { toast('Lỗi xuất file: ' + err.message); }
+    });
+
+    $('#file-import').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        const obj = JSON.parse(await f.text());
+        const v = A.validateBackup(obj);
+        const msg = 'Thay TOÀN BỘ dữ liệu hiện tại (' + counts.products + ' sản phẩm, ' + counts.usageLogs + ' lượt dùng)\n' +
+          'bằng file "' + f.name + '" (' + v.data.products.length + ' sản phẩm, ' + v.data.usageLogs.length + ' lượt dùng' +
+          (v.exportedAt ? ', xuất ngày ' + DateUtil.formatVN(DateUtil.toLocalYMD(v.exportedAt)) : '') + ')?\n\n' +
+          'App sẽ giữ bản sao dữ liệu hiện tại để khôi phục nếu cần.';
+        if (!confirm(msg)) return;
+        const r = await A.importBackup(obj);
+        toast('Đã nhập ' + r.counts.products + ' sản phẩm, ' + r.counts.usageLogs + ' lượt dùng' + (r.skipped ? ' (bỏ ' + r.skipped + ' lượt lỗi)' : ''));
+        renderInfo();
+      } catch (err) {
+        toast(err instanceof SyntaxError ? 'File không đọc được (không phải JSON)' : err.message);
+      }
+    });
+
+    const rb = $('#btn-restore');
+    if (rb) rb.addEventListener('click', async () => {
+      if (!confirm('Khôi phục dữ liệu như trước lần nhập file gần nhất? Dữ liệu hiện tại sẽ bị thay thế.')) return;
+      try {
+        await A.restorePreImport();
+        toast('Đã khôi phục');
+        renderInfo();
+      } catch (err) { toast(err.message); }
+    });
   }
 
   // ---------------- Router ----------------
@@ -486,6 +639,7 @@
       if (h.startsWith('#/edit/')) return await renderForm(decodeURIComponent(h.slice(7)));
       if (h === '#/manage') return await renderManage();
       if (h === '#/info') return await renderInfo();
+      if (h === '#/review') return await renderReview();
       return await renderList();
     } catch (err) {
       console.error(err);

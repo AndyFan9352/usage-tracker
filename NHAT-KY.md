@@ -53,6 +53,22 @@
 - Hộp thoại `confirm()` chạy tốt trong app cài trên iPhone, đủ dùng cho xác nhận xoá, không cần tự làm popup.
 - Thêm trường mới không cần chỉ mục (như `reminderDismissedAt`) thì KHÔNG cần tăng `db.version`; món cũ chưa có trường đó coi như `undefined` = chưa bỏ qua.
 
+## Bước 4: Đánh giá tiêu dùng + sao lưu JSON
+
+**Đã làm**
+- Người dùng tự chọn 😊 Good / 😐 OK / 😞 Bad ở màn Chi tiết (bấm lại để bỏ). Hệ thống KHÔNG tự kết luận món nào đáng hay lãng phí.
+- Tab **Đánh giá**: gom món theo mức đã chọn + nhóm "Chưa đánh giá" (đánh giá nhanh ngay tại chỗ). Mỗi món hiện số lượt 30 ngày, tổng lượt, giá, giá mỗi lượt (giá ÷ tổng lượt). Trong nhóm, món dùng nhiều nhất 30 ngày qua đứng đầu. Có tuỳ chọn gồm cả món đã ngừng theo dõi.
+- Tab **Sao lưu**: Xuất file `usage-tracker-YYYY-MM-DD.json` chứa 4 bảng (`app`, `format: 1`, `exportedAt`, `counts`, `data`). Ghi nhớ ngày sao lưu gần nhất, chữ chuyển màu cam nếu quá 30 ngày.
+- Nhập file = **ghi đè toàn bộ**, có hỏi xác nhận kèm số liệu hai bên. Trước khi ghi đè, app tự lưu bản sao dữ liệu cũ trong máy (bảng `meta`, khoá `preImportBackup`) và hiện nút **Khôi phục dữ liệu trước lần nhập**.
+- File được kiểm tra trước khi ghi: đúng app, đủ 4 bảng, có id, sản phẩm có tên + ngày hợp lệ. Lượt dùng trùng ngày hoặc trỏ tới món không tồn tại thì bỏ qua, không làm hỏng cả lần nhập. Xoá và ghi lại trong 1 giao dịch: lỗi giữa chừng thì dữ liệu cũ còn nguyên.
+
+**Lỗi dễ gặp, nên tránh**
+- iPhone: tải file bằng `<a download>` trong app cài màn hình chính hoạt động không ổn định. Dùng `navigator.share({ files })` để mở bảng Chia sẻ, chọn **Lưu vào Tệp**; chỉ dùng `<a download>` khi máy không hỗ trợ chia sẻ file.
+- Bấm Huỷ trong bảng Chia sẻ trả về lỗi `AbortError`: coi như người dùng huỷ, không báo lỗi, không ghi nhận đã sao lưu.
+- Ô chọn file: KHÔNG đặt `accept="application/json"` vì một số bản iOS làm mờ file .json trong app Tệp. Để trống và tự kiểm tra nội dung.
+- Bản sao tự động trước khi nhập lưu ngay trong IndexedDB, không bắt người dùng tải file, vì bảng Chia sẻ cần một lần bấm của người dùng và không mở được ngay sau khi chọn file.
+- Bản sao tự động nằm cùng máy: nếu xoá app thì mất cả nó. File xuất ra Tệp/iCloud mới là bản sao lưu thật.
+
 ## Cấu trúc Parser Gmail Shopee
 _(Cập nhật ở Bước 5)_
 
