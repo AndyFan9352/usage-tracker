@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Usage Tracker</title>
+  <meta name="description" content="Theo dõi mức độ sử dụng đồ đã mua. Dữ liệu lưu 100% trên máy.">
+  <meta name="theme-color" content="#ee4d2d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <!-- iPhone: cho phép chạy toàn màn hình khi mở từ màn hình chính -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Usage">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Usage Tracker</h1>
+    <span class="today">Hôm nay: <strong id="today">…</strong></span>
+  </header>
+
+  <main class="container">
+    <section id="install-hint" class="card hint" hidden>
+      <h2>Cài app lên iPhone</h2>
+      <p>Bấm nút <strong>Chia sẻ</strong> (ô vuông có mũi tên lên) ở thanh dưới Safari, chọn <strong>Thêm vào MH chính</strong>. Sau đó mở app từ biểu tượng mới để dữ liệu được giữ an toàn.</p>
+    </section>
+
+    <section class="card">
+      <h2>Trạng thái</h2>
+      <dl class="status">
+        <dt>Cơ sở dữ liệu</dt><dd><span id="db-status" class="badge">Đang mở…</span></dd>
+        <dt>Lưu trữ lâu dài</dt><dd><span id="persist-status" class="badge">Đang kiểm tra…</span></dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Dữ liệu trên máy</h2>
+      <div class="stats">
+        <div><span id="count-products" class="num">–</span><span class="lbl">Sản phẩm</span></div>
+        <div><span id="count-usage" class="num">–</span><span class="lbl">Lượt dùng</span></div>
+        <div><span id="count-categories" class="num">–</span><span class="lbl">Danh mục</span></div>
+        <div><span id="count-sources" class="num">–</span><span class="lbl">Nguồn mua</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Danh mục mặc định</h2>
+      <ul id="category-list" class="chips"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Nguồn mua mặc định</h2>
+      <ul id="source-list" class="chips"></ul>
+    </section>
+
+    <p class="footnote">Phiên bản <span id="version"></span>. Các tính năng nhập sản phẩm, đánh dấu sử dụng, đánh giá và quét Gmail sẽ có ở các bước tiếp theo.</p>
+  </main>
+
+  <script src="vendor/dexie.min.js"></script>
+  <script src="js/date.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

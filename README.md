@@ -1,0 +1,31 @@
+# Usage Tracker (Shopee Usage & Value Tracker)
+
+PWA chạy trên điện thoại, chi phí 0đ, dữ liệu lưu 100% trên máy (IndexedDB).
+
+## Cấu trúc
+```
+index.html              Giao diện chính
+manifest.webmanifest    Thông tin cài app (tên, icon, màu)
+sw.js                   Service Worker (chạy offline). Tăng CACHE_VERSION mỗi lần cập nhật
+css/styles.css          Giao diện mobile-first, hỗ trợ dark mode
+js/date.js              Tiện ích ngày theo lịch địa phương (YYYY-MM-DD), KHÔNG dùng UTC
+js/db.js                Cấu trúc IndexedDB (Dexie) + dữ liệu mặc định
+js/app.js               Logic màn hình
+vendor/dexie.min.js     Thư viện Dexie 4.4.7 (Apache-2.0), lưu sẵn, không cần CDN
+icons/                  Icon app
+```
+
+Không cần build. Sửa file rồi đưa lên GitHub là xong.
+
+## Chạy thử trên máy tính
+```
+python3 -m http.server 8000
+```
+Mở http://localhost:8000
+
+## Tiến độ
+- [x] Bước 1: Khung PWA + IndexedDB + dữ liệu mặc định
+- [ ] Bước 2: Nhập thủ công sản phẩm, thêm danh mục/nguồn
+- [ ] Bước 3: Mark down, tần suất 30 ngày, nhắc 14 ngày
+- [ ] Bước 4: Đánh giá tiêu dùng + Export/Import JSON
+- [ ] Bước 5: Quét Gmail đơn Shopee
