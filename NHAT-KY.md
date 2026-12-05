@@ -92,6 +92,8 @@
 - Cuối: `Tổng tiền`, `Voucher từ Shopee`, `Voucher từ Shop`, `Phí vận chuyển`, `Tổng thanh toán`.
 - Email HTML dạng bảng: nhãn và giá trị nằm ở 2 ô. Bộ đọc chuyển HTML thành chữ, mỗi ô 1 dòng, và chấp nhận giá trị cùng dòng hoặc dòng kế tiếp.
 - **Giá thực trả** = (`Tổng thanh toán` - `Phí vận chuyển`) chia cho các món theo tỷ lệ giá; dồn phần lệch làm tròn vào món đắt nhất. Lưu ý: `Tổng tiền - voucher` có thể KHÁC `Tổng thanh toán` (có giảm giá khác không ghi trong email, ví dụ đơn quạt 799.000đ trả 576.960đ), nên phải dùng `Tổng thanh toán`.
+- Email thật (HTML) có số thứ tự `1.` đứng **một dòng riêng**, tên món ở dòng sau; câu "giao thành công ngày ..." bị xuống dòng giữa chừng. Bộ đọc phải chấp nhận cả hai kiểu. Mẫu thật (đã ẩn thông tin cá nhân) ở `tests/email-mau.txt`; chạy `node tests/test-shopee.js` sau mỗi lần sửa bộ đọc.
+- Repo công khai: không commit email thật còn tên tài khoản/mã đơn của mình.
 - Đoán `Giá` là đơn giá hay thành tiền: nếu `Tổng tiền` = Σ(giá × số lượng) thì là đơn giá.
 
 ## Thiết lập Google Cloud OAuth

@@ -71,6 +71,7 @@
    */
   function parseText(text) {
     const lines = String(text || '')
+      .replace(/&#34;|&quot;/g, '"')
       .replace(/\u00a0|\u2060|\u200b/g, ' ')
       .split(/\r?\n/)
       .map((l) => l.replace(/\s+/g, ' ').trim())
@@ -87,14 +88,10 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
 
-      if (!order.deliveredDate) {
-        const d = deliveredRe.exec(line);
-        if (d) order.deliveredDate = vnDateToYMD(d[1]);
-      }
-
-      const itemStart = /^(\d{1,2})\.\s+(.+)$/.exec(line);
+      // Số thứ tự "1." có thể cùng dòng với tên món hoặc đứng một mình (tên ở dòng sau).
+      const itemStart = /^(\d{1,2})\.(?:\s+(.*))?$/.exec(line);
       if (itemStart && order.orderId && !pastTotals) {
-        cur = { rawName: itemStart[2], variant: null, qty: 1, price: null };
+        cur = { rawName: itemStart[2] || '', variant: null, qty: 1, price: null };
         order.items.push(cur);
         readingName = true;
         continue;
@@ -125,7 +122,12 @@
       }
     }
 
-    order.items.forEach((it) => { it.rawName = it.rawName.replace(/\s+/g, ' ').replace(/\s*-\s*$/, '').trim(); });
+    // Câu "giao thành công ngày ..." có thể bị xuống dòng giữa chừng: tìm trên toàn văn bản.
+    const d = deliveredRe.exec(lines.join(' '));
+    if (d) order.deliveredDate = vnDateToYMD(d[1]);
+
+    order.items.forEach((it) => { it.rawName = it.rawName.replace(/\s+/g, ' ').replace(/[\s,;-]+$/, '').trim(); });
+    order.items = order.items.filter((it) => it.rawName);
     if (!order.orderId || !order.items.length) return null;
     return order;
   }
