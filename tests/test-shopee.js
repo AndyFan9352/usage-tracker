@@ -16,6 +16,10 @@ assert.match(o.items[0].rawName, /^QUẠT ĐỨNG 8 CÁNH SUNHOUSE SHD7346/);
 assert.equal(o.total, 576960);
 assert.equal(S.allocate(o)[0].finalPrice, 576960);
 
+// Email viết tiếng Việt dạng tổ hợp (NFD) + ký tự vô hình vẫn phải đọc được
+const nfd = S.parseText(fs.readFileSync(path.join(__dirname, 'email-mau.txt'), 'utf8').normalize('NFD').replace(/Giá:/, 'Gi\u200bá:'));
+assert.ok(nfd && nfd.items.length === 1 && nfd.items[0].price === 799000, 'NFD');
+
 // Nhiều món, 1 món 0đ, nhãn và giá trị cùng dòng
 const multi = S.parseText([
   'Đơn hàng #2612020000TEST của bạn đã được giao thành công ngày 03/12/2026.',

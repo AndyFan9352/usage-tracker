@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '0.5.0 (Bước 5)';
+  const APP_VERSION = '0.5.2 (Bước 5)';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -700,7 +700,7 @@
           '<button class="btn primary block" id="btn-scan">Quét Gmail</button>' +
         '</form>' +
         '<p class="small muted" id="scan-progress"></p>' +
-        '<p class="footnote"><a href="#" id="btn-logout">Đăng xuất Google</a></p>' +
+        '<p class="footnote"><a href="#" id="btn-logout">Đăng xuất Google</a> · phiên bản ' + APP_VERSION + '</p>' +
       '</section>' +
       '<div id="scan-results"></div>';
 
@@ -844,7 +844,7 @@
 
     box.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
       const u = scan.unreadable[Number(b.dataset.copy)];
-      try { await navigator.clipboard.writeText(u.subject + '\n\n' + u.text.replace(/\n{3,}/g, '\n\n')); toast('Đã sao chép'); }
+      try { await navigator.clipboard.writeText('[app ' + APP_VERSION + ']\n' + u.subject + '\n\n' + u.text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')); toast('Đã sao chép'); }
       catch (e) { toast('Không sao chép được'); }
     }));
 

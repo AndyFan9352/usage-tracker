@@ -71,8 +71,11 @@
    */
   function parseText(text) {
     const lines = String(text || '')
+      // Email có thể viết tiếng Việt dạng tổ hợp (NFD: "a" + dấu riêng). Chuẩn hoá về NFC để so khớp nhãn.
+      .normalize('NFC')
       .replace(/&#34;|&quot;/g, '"')
-      .replace(/\u00a0|\u2060|\u200b/g, ' ')
+      .replace(/[\u00a0\u2000-\u200a\u202f\u3000]/g, ' ')   // các loại khoảng trắng đặc biệt
+      .replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '')    // ký tự vô hình
       .split(/\r?\n/)
       .map((l) => l.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
