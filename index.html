@@ -18,46 +18,19 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>Usage Tracker</h1>
+    <h1 id="page-title">Usage Tracker</h1>
     <span class="today">Hôm nay: <strong id="today">…</strong></span>
   </header>
 
-  <main class="container">
-    <section id="install-hint" class="card hint" hidden>
-      <h2>Cài app lên iPhone</h2>
-      <p>Bấm nút <strong>Chia sẻ</strong> (ô vuông có mũi tên lên) ở thanh dưới Safari, chọn <strong>Thêm vào MH chính</strong>. Sau đó mở app từ biểu tượng mới để dữ liệu được giữ an toàn.</p>
-    </section>
+  <main id="view" class="container"></main>
 
-    <section class="card">
-      <h2>Trạng thái</h2>
-      <dl class="status">
-        <dt>Cơ sở dữ liệu</dt><dd><span id="db-status" class="badge">Đang mở…</span></dd>
-        <dt>Lưu trữ lâu dài</dt><dd><span id="persist-status" class="badge">Đang kiểm tra…</span></dd>
-      </dl>
-    </section>
+  <nav class="tabbar" aria-label="Điều hướng">
+    <a href="#/" data-tab="products">Sản phẩm</a>
+    <a href="#/manage" data-tab="manage">Danh mục</a>
+    <a href="#/info" data-tab="info">Thông tin</a>
+  </nav>
 
-    <section class="card">
-      <h2>Dữ liệu trên máy</h2>
-      <div class="stats">
-        <div><span id="count-products" class="num">–</span><span class="lbl">Sản phẩm</span></div>
-        <div><span id="count-usage" class="num">–</span><span class="lbl">Lượt dùng</span></div>
-        <div><span id="count-categories" class="num">–</span><span class="lbl">Danh mục</span></div>
-        <div><span id="count-sources" class="num">–</span><span class="lbl">Nguồn mua</span></div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>Danh mục mặc định</h2>
-      <ul id="category-list" class="chips"></ul>
-    </section>
-
-    <section class="card">
-      <h2>Nguồn mua mặc định</h2>
-      <ul id="source-list" class="chips"></ul>
-    </section>
-
-    <p class="footnote">Phiên bản <span id="version"></span>. Các tính năng nhập sản phẩm, đánh dấu sử dụng, đánh giá và quét Gmail sẽ có ở các bước tiếp theo.</p>
-  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="vendor/dexie.min.js"></script>
   <script src="js/date.js"></script>

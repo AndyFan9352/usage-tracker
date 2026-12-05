@@ -18,6 +18,23 @@
 - GitHub Pages: thêm file `.nojekyll`; dùng đường dẫn tương đối (`./`) vì app nằm ở `https://<tên>.github.io/<repo>/`.
 - Repo phải để **Public** thì GitHub Pages mới miễn phí. Chỉ có code công khai, dữ liệu cá nhân vẫn nằm trên điện thoại.
 
+## Bước 2: Nhập thủ công, danh mục, nguồn
+
+**Đã làm**
+- 3 tab dưới cùng: Sản phẩm, Danh mục, Thông tin. Điều hướng bằng `#/`, `#/new`, `#/edit/<id>`, `#/manage`, `#/info` (không cần thư viện router).
+- Form thêm/sửa: tên (bắt buộc), giá đã trả sau voucher (tự thêm dấu chấm ngăn cách), danh mục, nguồn, ngày đưa vào app (mặc định hôm nay, không cho chọn ngày tương lai), mã đơn (không bắt buộc).
+- Thêm danh mục/nguồn mới ngay trong form (chọn "+ Thêm … mới") hoặc ở tab Danh mục. Trùng tên không phân biệt hoa thường thì dùng lại cái có sẵn, không tạo bản trùng.
+- Form nhớ danh mục và nguồn vừa chọn để nhập nhiều món liên tiếp nhanh hơn.
+- Danh sách lọc theo danh mục, mới nhất lên đầu. Bấm vào một món để sửa.
+- Sửa sản phẩm chỉ đổi các trường trong form, không đụng tới trạng thái, đánh giá hay lượt dùng.
+
+**Lỗi dễ gặp, nên tránh**
+- iPhone tự phóng to khi bấm vào ô nhập có chữ nhỏ hơn 16px. Giữ `font-size: 16px` cho input/select.
+- CSS `display: flex` đè thuộc tính `hidden` của HTML. Thêm `[hidden] { display: none !important; }`.
+- Thông báo (toast) đặt ở đáy dễ che nút Lưu. Đặt ở trên, dưới thanh tiêu đề.
+- Kiểm tra dữ liệu (tên trống, giá âm, ngày tương lai, danh mục không tồn tại) làm trong `db.js`, không chỉ ở giao diện, để Bước 5 (nhập từ Gmail) dùng lại được.
+- Sau khi cập nhật code, app tự tải lại một lần khi bản mới đã sẵn sàng (sự kiện `controllerchange`), không cần xoá app.
+
 ## Cấu trúc Parser Gmail Shopee
 _(Cập nhật ở Bước 5)_
 

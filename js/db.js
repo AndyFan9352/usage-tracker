@@ -99,8 +99,108 @@
     return { categories, sources, products, usageLogs };
   }
 
+  // ---------- Bước 2: thêm/sửa dữ liệu ----------
+
+  /** Chuẩn hoá tên: bỏ khoảng trắng thừa. */
+  function cleanName(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** Khoá so sánh trùng tên: không phân biệt hoa/thường. */
+  function nameKey(s) {
+    return cleanName(s).toLocaleLowerCase('vi');
+  }
+
+  async function findByName(table, name) {
+    const key = nameKey(name);
+    const all = await db[table].toArray();
+    return all.find((x) => nameKey(x.name) === key) || null;
+  }
+
+  /** Thêm danh mục mới. Nếu tên đã có (không phân biệt hoa thường) thì trả về cái cũ. */
+  async function addCategory(name) {
+    const n = cleanName(name);
+    if (!n) throw new Error('Tên danh mục không được để trống');
+    const existing = await findByName('categories', n);
+    if (existing) return { item: existing, created: false };
+    const item = { id: uuid(), name: n, isDefault: false, createdAt: DateUtil.nowISO() };
+    await db.categories.add(item);
+    return { item, created: true };
+  }
+
+  /** Thêm nguồn mua mới (luôn là 'manual_or_custom'). */
+  async function addSource(name) {
+    const n = cleanName(name);
+    if (!n) throw new Error('Tên nguồn không được để trống');
+    const existing = await findByName('sources', n);
+    if (existing) return { item: existing, created: false };
+    const item = { id: uuid(), name: n, type: 'manual_or_custom', isDefault: false, createdAt: DateUtil.nowISO() };
+    await db.sources.add(item);
+    return { item, created: true };
+  }
+
+  /** Kiểm tra dữ liệu form sản phẩm. Trả về object đã làm sạch hoặc ném lỗi tiếng Việt. */
+  async function validateProductInput(input) {
+    const name = cleanName(input.name);
+    if (!name) throw new Error('Vui lòng nhập tên sản phẩm');
+    if (name.length > 120) throw new Error('Tên sản phẩm tối đa 120 ký tự');
+
+    let price = input.price;
+    if (price === '' || price === undefined || price === null) price = null;
+    else {
+      price = Number(price);
+      if (!Number.isFinite(price) || price < 0) throw new Error('Giá không hợp lệ');
+      price = Math.round(price);
+    }
+
+    const addedAt = input.addedAt;
+    if (!DateUtil.isValidYMD(addedAt)) throw new Error('Ngày đưa vào app không hợp lệ');
+    if (addedAt > DateUtil.todayYMD()) throw new Error('Ngày đưa vào app không được ở tương lai');
+
+    if (!(await db.categories.get(input.categoryId))) throw new Error('Vui lòng chọn danh mục');
+    if (!(await db.sources.get(input.sourceId))) throw new Error('Vui lòng chọn nguồn mua');
+
+    const orderId = cleanName(input.orderId) || null;
+    return { name, price, addedAt, categoryId: input.categoryId, sourceId: input.sourceId, orderId };
+  }
+
+  /** Thêm sản phẩm nhập tay. */
+  async function addProduct(input) {
+    const v = await validateProductInput(input);
+    const now = DateUtil.nowISO();
+    const product = {
+      id: uuid(),
+      name: v.name,
+      rawNameFromEmail: null,
+      orderId: v.orderId,
+      price: v.price,
+      categoryId: v.categoryId,
+      sourceId: v.sourceId,
+      addedAt: v.addedAt,
+      satisfaction: null,
+      status: 'active',
+      stoppedAt: null,
+      reminderSnoozedUntil: null,
+      stopSuggestDismissedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.products.add(product);
+    return product;
+  }
+
+  /** Sửa thông tin sản phẩm (chỉ các trường của form; không đụng trạng thái/đánh giá/lượt dùng). */
+  async function updateProduct(id, input) {
+    const existing = await db.products.get(id);
+    if (!existing) throw new Error('Không tìm thấy sản phẩm');
+    const v = await validateProductInput(input);
+    await db.products.update(id, { ...v, updatedAt: DateUtil.nowISO() });
+    return db.products.get(id);
+  }
+
   global.AppDB = {
     db, uuid, RULES, DEFAULT_CATEGORIES, DEFAULT_SOURCES,
     requestPersistentStorage, getCounts,
+    cleanName, addCategory, addSource, addProduct, updateProduct,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
