@@ -11,6 +11,7 @@
  *               stoppedAt: YYYY-MM-DD | null,
  *               reminderSnoozedUntil: YYYY-MM-DD | null  // "Nhắc lại sau" (hoãn 1 ngày)
  *               stopSuggestDismissedAt: YYYY-MM-DD | null // đã bấm bỏ qua gợi ý ngừng theo dõi
+ *               reminderDismissedAt: YYYY-MM-DD | null    // đã bấm "Bỏ qua" nhắc 14 ngày (không nhắc lại món này)
  *               createdAt, updatedAt }
  *               - price = giá thực trả CUỐI CÙNG (sau khi chia voucher). Số lượng > 1 vẫn là 1 sản phẩm.
  * usageLogs   { id, productId, usedDate (YYYY-MM-DD), createdAt }
@@ -182,6 +183,7 @@
       stoppedAt: null,
       reminderSnoozedUntil: null,
       stopSuggestDismissedAt: null,
+      reminderDismissedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -198,9 +200,121 @@
     return db.products.get(id);
   }
 
+  /** Xoá sản phẩm và toàn bộ lượt dùng của nó (một giao dịch, không xoá dở dang). */
+  async function deleteProduct(id) {
+    await db.transaction('rw', db.products, db.usageLogs, async () => {
+      await db.usageLogs.where('productId').equals(id).delete();
+      await db.products.delete(id);
+    });
+  }
+
+  // ---------- Bước 3: lượt dùng, tần suất, nhắc nhở ----------
+
+  /**
+   * Đánh dấu đã dùng vào ngày usedDate (mặc định hôm nay). Tối đa 1 lượt/ngày.
+   * Trả về { created: true } nếu thêm mới, { created: false } nếu ngày đó đã có.
+   */
+  async function markUsed(productId, usedDate) {
+    const today = DateUtil.todayYMD();
+    const d = usedDate || today;
+    if (!DateUtil.isValidYMD(d)) throw new Error('Ngày không hợp lệ');
+    if (d > today) throw new Error('Không thể đánh dấu cho ngày trong tương lai');
+    if (!(await db.products.get(productId))) throw new Error('Không tìm thấy sản phẩm');
+    try {
+      await db.usageLogs.add({ id: uuid(), productId, usedDate: d, createdAt: DateUtil.nowISO() });
+      return { created: true };
+    } catch (e) {
+      if (e && e.name === 'ConstraintError') return { created: false };
+      throw e;
+    }
+  }
+
+  /** Xoá lượt dùng của sản phẩm vào ngày usedDate. */
+  async function removeUsage(productId, usedDate) {
+    return db.usageLogs.where('[productId+usedDate]').equals([productId, usedDate]).delete();
+  }
+
+  /**
+   * Thống kê lượt dùng cho mọi sản phẩm.
+   * Trả về Map productId -> { total, count30, lastUsed, usedToday, dates: Set }
+   */
+  async function getUsageStats(today) {
+    const t = today || DateUtil.todayYMD();
+    const from = DateUtil.addDaysYMD(t, -(RULES.WINDOW_DAYS - 1));
+    const logs = await db.usageLogs.toArray();
+    const map = new Map();
+    for (const l of logs) {
+      let s = map.get(l.productId);
+      if (!s) { s = { total: 0, count30: 0, lastUsed: null, usedToday: false, dates: new Set() }; map.set(l.productId, s); }
+      s.total++;
+      s.dates.add(l.usedDate);
+      if (l.usedDate >= from && l.usedDate <= t) s.count30++;
+      if (l.usedDate === t) s.usedToday = true;
+      if (!s.lastUsed || l.usedDate > s.lastUsed) s.lastUsed = l.usedDate;
+    }
+    return map;
+  }
+
+  const EMPTY_STATS = Object.freeze({ total: 0, count30: 0, lastUsed: null, usedToday: false, dates: new Set() });
+
+  /**
+   * Danh sách cần nhắc khi mở app.
+   * unused: đang theo dõi, CHƯA có lượt dùng nào, đã >= 14 ngày từ addedAt, chưa Bỏ qua, hết thời gian hoãn.
+   * stopSuggest: đang theo dõi, đã >= 60 ngày từ addedAt, chưa Bỏ qua gợi ý.
+   */
+  async function getReminders(today) {
+    const t = today || DateUtil.todayYMD();
+    const [products, stats] = await Promise.all([db.products.toArray(), getUsageStats(t)]);
+    const unused = [];
+    const stopSuggest = [];
+    for (const p of products) {
+      if (p.status === 'stopped') continue;
+      const age = DateUtil.daysBetween(p.addedAt, t);
+      const st = stats.get(p.id);
+      if (!st && age >= RULES.UNUSED_REMINDER_DAYS && !p.reminderDismissedAt &&
+          (!p.reminderSnoozedUntil || p.reminderSnoozedUntil <= t)) {
+        unused.push({ product: p, age });
+      }
+      if (age >= RULES.STOP_SUGGEST_DAYS && !p.stopSuggestDismissedAt) {
+        stopSuggest.push({ product: p, age, stats: st || EMPTY_STATS });
+      }
+    }
+    unused.sort((a, b) => b.age - a.age);
+    stopSuggest.sort((a, b) => b.age - a.age);
+    return { unused, stopSuggest };
+  }
+
+  function touch(id, changes) {
+    return db.products.update(id, { ...changes, updatedAt: DateUtil.nowISO() });
+  }
+
+  /** "Nhắc lại sau": hoãn nhắc 14 ngày thêm SNOOZE_DAYS ngày. */
+  function snoozeReminder(id) {
+    return touch(id, { reminderSnoozedUntil: DateUtil.addDaysYMD(DateUtil.todayYMD(), RULES.SNOOZE_DAYS) });
+  }
+
+  /** "Bỏ qua": không nhắc 14 ngày cho món này nữa. */
+  function dismissReminder(id) {
+    return touch(id, { reminderDismissedAt: DateUtil.todayYMD() });
+  }
+
+  /** Bỏ qua gợi ý ngừng theo dõi. */
+  function dismissStopSuggest(id) {
+    return touch(id, { stopSuggestDismissedAt: DateUtil.todayYMD() });
+  }
+
+  /** Ngừng theo dõi / theo dõi lại (do người dùng chọn). */
+  function setTracking(id, active) {
+    return touch(id, active
+      ? { status: 'active', stoppedAt: null }
+      : { status: 'stopped', stoppedAt: DateUtil.todayYMD() });
+  }
+
   global.AppDB = {
     db, uuid, RULES, DEFAULT_CATEGORIES, DEFAULT_SOURCES,
     requestPersistentStorage, getCounts,
-    cleanName, addCategory, addSource, addProduct, updateProduct,
+    cleanName, addCategory, addSource, addProduct, updateProduct, deleteProduct,
+    markUsed, removeUsage, getUsageStats, getReminders, EMPTY_STATS,
+    snoozeReminder, dismissReminder, dismissStopSuggest, setTracking,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

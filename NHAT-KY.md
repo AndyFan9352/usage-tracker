@@ -35,6 +35,24 @@
 - Kiểm tra dữ liệu (tên trống, giá âm, ngày tương lai, danh mục không tồn tại) làm trong `db.js`, không chỉ ở giao diện, để Bước 5 (nhập từ Gmail) dùng lại được.
 - Sau khi cập nhật code, app tự tải lại một lần khi bản mới đã sẵn sàng (sự kiện `controllerchange`), không cần xoá app.
 
+## Bước 3: Mark down, tần suất, nhắc nhở (+ xoá sản phẩm)
+
+**Đã làm**
+- Nút **Dùng** trên từng món ở danh sách: 1 chạm ghi lượt dùng hôm nay. Bấm lại thì hỏi xác nhận để bỏ.
+- Màn **Chi tiết** (bấm vào tên món): số lượt 30 ngày qua, tổng lượt, lần cuối; lịch 30 ngày (bấm ô để thêm/bỏ); ô chọn ngày cho ngày cũ hơn; lịch sử dùng có nút Xoá (hỏi xác nhận).
+- 1 lượt/ngày được chặn bởi chỉ mục duy nhất `[productId+usedDate]`; bắt lỗi `ConstraintError` để báo "ngày này đã có" thay vì báo lỗi.
+- Tần suất = số lượt trong cửa sổ trượt `[hôm nay - 29, hôm nay]`.
+- Banner **Chưa dùng sau 14 ngày** (chỉ món đang theo dõi, chưa có lượt dùng nào): Đã dùng hôm nay / Nhắc lại sau (hoãn 1 ngày) / Bỏ qua (không nhắc món đó nữa, lưu `reminderDismissedAt`).
+- **Ngừng theo dõi** do người dùng chọn (ở màn Chi tiết hoặc từ banner gợi ý). Banner **Gợi ý ngừng theo dõi** hiện với món đã vào app >= 60 ngày; có nút Bỏ qua. Danh sách tách 2 tab Đang theo dõi / Ngừng theo dõi. Theo dõi lại được.
+- **Xoá sản phẩm** ở cuối màn Sửa, hỏi xác nhận, xoá luôn lượt dùng trong cùng một giao dịch.
+- Nút **+ Thêm** chuyển lên thanh tiêu đề vì nút tròn nổi che mất nút Dùng.
+
+**Lỗi dễ gặp, nên tránh**
+- Không lồng `<button>` trong `<a>`: Safari xử lý bấm không ổn định. Thẻ sản phẩm là `<li>` chứa link và nút riêng.
+- Lịch 30 ngày: tính thứ trong tuần bằng `new Date(y, m-1, d)` (giờ địa phương), xếp T2 đầu tuần: `(getDay() + 6) % 7`.
+- Hộp thoại `confirm()` chạy tốt trong app cài trên iPhone, đủ dùng cho xác nhận xoá, không cần tự làm popup.
+- Thêm trường mới không cần chỉ mục (như `reminderDismissedAt`) thì KHÔNG cần tăng `db.version`; món cũ chưa có trường đó coi như `undefined` = chưa bỏ qua.
+
 ## Cấu trúc Parser Gmail Shopee
 _(Cập nhật ở Bước 5)_
 

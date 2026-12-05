@@ -26,6 +26,6 @@ Mở http://localhost:8000
 ## Tiến độ
 - [x] Bước 1: Khung PWA + IndexedDB + dữ liệu mặc định
 - [x] Bước 2: Nhập thủ công sản phẩm, thêm danh mục/nguồn, sửa sản phẩm
-- [ ] Bước 3: Mark down, tần suất 30 ngày, nhắc 14 ngày
+- [x] Bước 3: Mark down, tần suất 30 ngày, nhắc 14 ngày, ngừng theo dõi, xoá sản phẩm
 - [ ] Bước 4: Đánh giá tiêu dùng + Export/Import JSON
 - [ ] Bước 5: Quét Gmail đơn Shopee
