@@ -208,3 +208,38 @@ button.chip.on { background: var(--brand); color: #fff; }
 .file-btn { margin: 10px 0 6px; }
 .warn-text { color: var(--warn); }
 .card .btn.block + .btn.block { margin-top: 10px; }
+.sum-icon { font-size: 24px; line-height: 1.1; }
+.rv-head {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px;
+  border: 0; background: none; padding: 2px 0; font: inherit; font-size: 16px; font-weight: 700; color: var(--text); text-align: left;
+}
+.chev { font-size: 18px; color: var(--muted); transition: transform .2s; }
+.rv-group .rv-list { display: none; margin-top: 8px; }
+.rv-group.open .rv-list { display: block; }
+.rv-group.open .chev { transform: rotate(180deg); }
+
+/* ---------- Bước 5 ---------- */
+.gmail-entry { margin-bottom: 12px; }
+code { font-size: 12px; word-break: break-all; background: rgba(127,127,127,.12); padding: 1px 4px; border-radius: 4px; }
+.form label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.form label.check input { width: auto; margin: 0; }
+.order-head { margin-bottom: 2px !important; }
+.rev-item { display: flex; gap: 10px; padding: 12px 0; border-top: 1px solid rgba(127,127,127,.15); }
+.rev-item.off .rev-body { opacity: .5; }
+.rev-check input { width: 22px; height: 22px; margin-top: 10px; accent-color: var(--brand); }
+.rev-body { flex: 1; min-width: 0; }
+.rev-body input, .rev-body select {
+  width: 100%; padding: 8px 10px; font-size: 16px; color: var(--text); background: var(--bg);
+  border: 1px solid rgba(127,127,127,.3); border-radius: 10px; -webkit-appearance: none; appearance: none;
+}
+.rev-name { font-weight: 600; }
+.rev-body .raw { margin: 4px 0 6px; }
+.rev-row { display: grid; grid-template-columns: 1fr 120px; gap: 8px; }
+.unread { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; }
+.save-bar {
+  position: sticky; bottom: calc(env(safe-area-inset-bottom) + 60px); z-index: 12;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--card); padding: 10px 14px; border-radius: var(--radius); box-shadow: 0 -2px 12px rgba(0,0,0,.12);
+}
+.form label.check input { -webkit-appearance: checkbox; appearance: auto; width: 20px; height: 20px; padding: 0; accent-color: var(--brand); }
+.footnote a { color: var(--muted); }

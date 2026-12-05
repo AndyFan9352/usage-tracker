@@ -69,11 +69,43 @@
 - Bản sao tự động trước khi nhập lưu ngay trong IndexedDB, không bắt người dùng tải file, vì bảng Chia sẻ cần một lần bấm của người dùng và không mở được ngay sau khi chọn file.
 - Bản sao tự động nằm cùng máy: nếu xoá app thì mất cả nó. File xuất ra Tệp/iCloud mới là bản sao lưu thật.
 
+## Bước 4b: chỉnh tab Đánh giá
+- Ô tổng hợp có icon 😊 😐 😞 ❔ phía trên số lượng.
+- Mỗi nhóm thu gọn mặc định, bấm tiêu đề (mũi tên ▾) mới mở danh sách món. App nhớ nhóm đang mở trong phiên.
+
+## Bước 5: Quét Gmail đơn Shopee
+
+**Đã làm**
+- Nút **📧 Quét Gmail đơn Shopee** ở tab Sản phẩm. Lần đầu: dán Google Client ID (lưu trong máy, hoặc điền sẵn ở `js/config.js`).
+- Đăng nhập Google bằng **chuyển trang** (OAuth implicit, `response_type=token`), không dùng popup. Chỉ xin quyền `gmail.readonly`. Token giữ trong `localStorage` tối đa 1 giờ, có nút Đăng xuất (thu hồi token).
+- Tìm email: `from:info@mail.shopee.vn subject:"giao hàng thành công" after:YYYY/MM/DD`. Mặc định quét từ 60 ngày trước (lần sau: từ 3 ngày trước lần quét cuối).
+- Mỗi đơn tách từng món. Màn Review: sửa tên ngắn, chọn danh mục (app đoán sẵn theo từ khoá), sửa giá, bỏ chọn món không muốn theo dõi.
+- Món 0đ (quà tặng) mặc định bỏ chọn. Món đã có (trùng `orderId` + tên gốc) bị khoá. Email đã lưu/đã xem được ghi nhớ (`meta.gmailProcessed`) và ẩn ở lần quét sau.
+- `addedAt` = ngày "giao thành công" trong email. Nguồn = Shopee. Lưu thêm `orderId` và `rawNameFromEmail`.
+- Email không đọc được hiện riêng, có nút **Sao chép** nội dung để gửi Claude sửa bộ đọc.
+
 ## Cấu trúc Parser Gmail Shopee
-_(Cập nhật ở Bước 5)_
+- Người gửi `info@mail.shopee.vn`, tiêu đề `Đơn hàng #<mã> đã giao hàng thành công`. Dùng email "đã giao" thay vì "xác nhận đặt hàng" để không lấy đơn bị huỷ.
+- Câu mở đầu: `Đơn hàng #X của bạn đã được giao thành công ngày DD/MM/YYYY.` -> ngày giao.
+- Khối `THÔNG TIN ĐƠN HÀNG`: `Mã đơn hàng: #X`, `Ngày đặt hàng: DD/MM/YYYY hh:mm:ss`, `Người bán: <shop>`.
+- Mỗi món: dòng `N. <tên>` (tên có thể dài nhiều dòng), rồi `Mẫu mã:` (có thể không có), `Số lượng:`, `Giá: ₫201,480`.
+- Cuối: `Tổng tiền`, `Voucher từ Shopee`, `Voucher từ Shop`, `Phí vận chuyển`, `Tổng thanh toán`.
+- Email HTML dạng bảng: nhãn và giá trị nằm ở 2 ô. Bộ đọc chuyển HTML thành chữ, mỗi ô 1 dòng, và chấp nhận giá trị cùng dòng hoặc dòng kế tiếp.
+- **Giá thực trả** = (`Tổng thanh toán` - `Phí vận chuyển`) chia cho các món theo tỷ lệ giá; dồn phần lệch làm tròn vào món đắt nhất. Lưu ý: `Tổng tiền - voucher` có thể KHÁC `Tổng thanh toán` (có giảm giá khác không ghi trong email, ví dụ đơn quạt 799.000đ trả 576.960đ), nên phải dùng `Tổng thanh toán`.
+- Đoán `Giá` là đơn giá hay thành tiền: nếu `Tổng tiền` = Σ(giá × số lượng) thì là đơn giá.
 
 ## Thiết lập Google Cloud OAuth
-_(Cập nhật ở Bước 5)_
+1. https://console.cloud.google.com -> tạo project mới (miễn phí, không cần thẻ).
+2. **APIs & Services -> Library**: tìm **Gmail API** -> Enable.
+3. **Google Auth Platform** (hoặc OAuth consent screen): User type **External**, điền tên app + email; **Audience** để **Testing**, thêm chính Gmail của mình vào **Test users**.
+4. **Data Access / Scopes**: thêm `https://www.googleapis.com/auth/gmail.readonly`.
+5. **Clients** (Credentials) -> Create **OAuth client ID** -> loại **Web application**.
+   - Authorized JavaScript origins: `https://<username>.github.io`
+   - Authorized redirect URIs: `https://<username>.github.io/<repo>/` (có dấu `/` cuối, phải khớp từng ký tự)
+6. Copy **Client ID** (dạng `xxx.apps.googleusercontent.com`), dán vào app. Không cần Client secret.
+- Chế độ Testing: Google cảnh báo "chưa xác minh" -> bấm Tiếp tục. Chỉ Test users mới đăng nhập được. Không cần xin Google duyệt.
+- Lỗi `redirect_uri_mismatch`: kiểm tra lại dấu `/` cuối và chữ thường/hoa của username.
+- Lỗi `access_denied` / `403 org_internal`: chưa thêm Gmail vào Test users.
 
 ## Mẹo sử dụng thực tế
 _(Cập nhật sau khi dùng thật)_

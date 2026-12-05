@@ -172,7 +172,7 @@
     const product = {
       id: uuid(),
       name: v.name,
-      rawNameFromEmail: null,
+      rawNameFromEmail: input.rawNameFromEmail ? String(input.rawNameFromEmail).trim() : null,
       orderId: v.orderId,
       price: v.price,
       categoryId: v.categoryId,

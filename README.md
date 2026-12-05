@@ -11,6 +11,9 @@ css/styles.css          Giao diện mobile-first, hỗ trợ dark mode
 js/date.js              Tiện ích ngày theo lịch địa phương (YYYY-MM-DD), KHÔNG dùng UTC
 js/db.js                Cấu trúc IndexedDB (Dexie) + dữ liệu mặc định
 js/app.js               Logic màn hình
+js/config.js            Cấu hình (Google Client ID, có thể để trống)
+js/shopee.js            Bộ đọc email Shopee + chia voucher
+js/gmail.js             Đăng nhập Google (redirect) + gọi Gmail API
 vendor/dexie.min.js     Thư viện Dexie 4.4.7 (Apache-2.0), lưu sẵn, không cần CDN
 icons/                  Icon app
 ```
@@ -28,4 +31,4 @@ Mở http://localhost:8000
 - [x] Bước 2: Nhập thủ công sản phẩm, thêm danh mục/nguồn, sửa sản phẩm
 - [x] Bước 3: Mark down, tần suất 30 ngày, nhắc 14 ngày, ngừng theo dõi, xoá sản phẩm
 - [x] Bước 4: Đánh giá tiêu dùng + Export/Import JSON
-- [ ] Bước 5: Quét Gmail đơn Shopee
+- [x] Bước 5: Quét Gmail đơn Shopee (cần Google Client ID, xem NHAT-KY.md)

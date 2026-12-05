@@ -4,13 +4,14 @@
  *   #/p/<id>      Chi tiết sản phẩm, lịch dùng 30 ngày
  *   #/edit/<id>   Sửa / xoá sản phẩm
  *   #/manage      Danh mục & Nguồn
+ *   #/gmail       Quét Gmail đơn Shopee + màn Review
  *   #/review      Đánh giá tiêu dùng (người dùng tự đánh giá)
  *   #/info        Sao lưu (Export/Import JSON), trạng thái lưu trữ
  */
 (function () {
   'use strict';
 
-  const APP_VERSION = '0.4.0 (Bước 4)';
+  const APP_VERSION = '0.5.0 (Bước 5)';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -139,6 +140,7 @@
     view().innerHTML =
       (!isStandalone() && isIOS() ? installHint() : '') +
       (showStopped ? '' : remindersHtml(rem)) +
+      (showStopped ? '' : '<a class="btn block gmail-entry" href="#/gmail">📧 Quét Gmail đơn Shopee</a>') +
       '<div class="seg"><button data-stopped="0" class="' + (showStopped ? '' : 'on') + '">Đang theo dõi</button>' +
         '<button data-stopped="1" class="' + (showStopped ? 'on' : '') + '">Ngừng theo dõi (' + stoppedCount + ')</button></div>' +
       (products.length ? '<div class="chips scroll">' + chips + '</div>' : '') +
@@ -501,21 +503,34 @@
         '</li>';
     };
 
+    const ICON = { Good: '😊', OK: '😐', Bad: '😞' };
     const summary = '<div class="stats four">' + groups.map((g) =>
-      '<div><span class="num">' + g.items.length + '</span><span class="lbl">' + (g.key || 'Chưa') + '</span></div>').join('') + '</div>';
+      '<div><span class="sum-icon">' + (ICON[g.key] || '❔') + '</span><span class="num">' + g.items.length + '</span><span class="lbl">' + (g.key || 'Chưa') + '</span></div>').join('') + '</div>';
+    // Nhóm nào đang mở (mặc định thu gọn hết).
+    const open = new Set(JSON.parse(sessionStorage.getItem('reviewOpen') || '[]'));
 
     view().innerHTML =
       '<div class="seg"><button data-all="0" class="' + (includeStopped ? '' : 'on') + '">Đang theo dõi</button>' +
         '<button data-all="1" class="' + (includeStopped ? 'on' : '') + '">Gồm cả món đã ngừng</button></div>' +
       '<section class="card">' + summary + '<p class="muted small">Bạn tự đánh giá từng món. Trong mỗi nhóm, món dùng nhiều nhất trong 30 ngày qua đứng đầu.</p></section>' +
       (products.length ? groups.filter((g) => g.items.length).map((g) =>
-        '<section class="card rv-group"><h2>' + g.title + ' <span class="muted small">(' + g.items.length + (g.spent ? ' món · ' + formatPrice(g.spent) : ' món') + ')</span></h2>' +
-        '<ul class="rv-list">' + g.items.map((p) => row(p, g.key === null)).join('') + '</ul></section>').join('')
+        '<section class="card rv-group' + (open.has(String(g.key)) ? ' open' : '') + '">' +
+          '<button class="rv-head" data-group="' + String(g.key) + '" aria-expanded="' + open.has(String(g.key)) + '">' +
+            '<span>' + g.title + ' <span class="muted small">(' + g.items.length + (g.spent ? ' món · ' + formatPrice(g.spent) : ' món') + ')</span></span>' +
+            '<span class="chev" aria-hidden="true">▾</span></button>' +
+          '<ul class="rv-list">' + g.items.map((p) => row(p, g.key === null)).join('') + '</ul></section>').join('')
         : '<div class="card empty"><p>Chưa có sản phẩm nào.</p></div>');
 
     view().querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
       sessionStorage.setItem('reviewAll', b.dataset.all);
       renderReview();
+    }));
+    view().querySelectorAll('.rv-head').forEach((h) => h.addEventListener('click', () => {
+      const sec = h.closest('.rv-group');
+      const isOpen = sec.classList.toggle('open');
+      h.setAttribute('aria-expanded', isOpen);
+      if (isOpen) open.add(h.dataset.group); else open.delete(h.dataset.group);
+      sessionStorage.setItem('reviewOpen', JSON.stringify([...open]));
     }));
     view().querySelectorAll('[data-sat]').forEach((b) => b.addEventListener('click', async () => {
       await A.setSatisfaction(b.closest('[data-id]').dataset.id, b.dataset.sat);
@@ -630,8 +645,244 @@
     });
   }
 
+  // ---------------- Quét Gmail Shopee (Bước 5) ----------------
+  let scan = null; // kết quả quét gần nhất (giữ trong bộ nhớ khi chuyển tab)
+
+  async function renderGmail() {
+    setTab('products', 'Quét Gmail');
+    const A = window.AppDB;
+    const G = window.Gmail;
+    const clientId = await G.getClientId();
+    const token = G.getToken();
+
+    if (!clientId) {
+      view().innerHTML =
+        '<section class="card"><h2>Cài đặt lần đầu</h2>' +
+          '<p class="small">Để đọc email Shopee, app cần một <strong>Google Client ID</strong> (miễn phí) do bạn tạo trên Google Cloud. Làm theo hướng dẫn Claude gửi, rồi dán Client ID vào đây.</p>' +
+          '<p class="small muted">Địa chỉ cần khai báo ở Google Cloud:<br>Authorized JavaScript origins: <code>' + esc(location.origin) + '</code><br>Authorized redirect URIs: <code>' + esc(G.redirectUri()) + '</code></p>' +
+          '<form id="cid-form" class="form"><label>Google Client ID<input name="cid" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xxxx.apps.googleusercontent.com"></label>' +
+          '<div class="actions"><a class="btn ghost" href="#/">Huỷ</a><button class="btn primary">Lưu</button></div></form></section>';
+      $('#cid-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try { await G.setClientId(e.target.elements.cid.value); toast('Đã lưu Client ID'); renderGmail(); }
+        catch (err) { toast(err.message); }
+      });
+      return;
+    }
+
+    if (!token) {
+      view().innerHTML =
+        '<section class="card"><h2>Đăng nhập Google</h2>' +
+          '<p class="small">App chỉ xin quyền <strong>đọc</strong> Gmail, chỉ tìm email Shopee "đã giao hàng thành công". Không gửi, không xoá email. Dữ liệu chỉ lưu trên máy này.</p>' +
+          '<p class="small muted">Google sẽ báo "Google chưa xác minh ứng dụng này" vì đây là app cá nhân. Bấm <strong>Tiếp tục</strong>, rồi tick ô cho phép đọc email.</p>' +
+          '<button id="btn-login" class="btn primary block">Đăng nhập Google</button>' +
+        '</section>' +
+        '<p class="footnote"><a href="#" id="reset-cid">Đổi Google Client ID</a></p>';
+      $('#btn-login').addEventListener('click', () => G.login().catch((err) => toast(err.message)));
+      $('#reset-cid').addEventListener('click', async (e) => {
+        e.preventDefault();
+        if (!confirm('Xoá Client ID đang dùng để nhập lại?')) return;
+        await G.setClientId('');
+        renderGmail();
+      });
+      return;
+    }
+
+    const lastScan = await A.getMeta('gmailLastScan');
+    const defaultFrom = lastScan ? DateUtil.addDaysYMD(lastScan, -3) : DateUtil.addDaysYMD(DateUtil.todayYMD(), -60);
+
+    view().innerHTML =
+      '<section class="card"><h2>Quét đơn Shopee</h2>' +
+        '<p class="small muted" id="g-account">Đã đăng nhập Google.</p>' +
+        '<form id="scan-form" class="form">' +
+          '<label>Đơn giao từ ngày<input name="from" type="date" max="' + DateUtil.todayYMD() + '" value="' + (scan ? scan.from : defaultFrom) + '"></label>' +
+          '<label class="check"><input name="all" type="checkbox"' + (scan && scan.showProcessed ? ' checked' : '') + '> Hiện cả email đã xử lý lần trước</label>' +
+          '<button class="btn primary block" id="btn-scan">Quét Gmail</button>' +
+        '</form>' +
+        '<p class="small muted" id="scan-progress"></p>' +
+        '<p class="footnote"><a href="#" id="btn-logout">Đăng xuất Google</a></p>' +
+      '</section>' +
+      '<div id="scan-results"></div>';
+
+    G.getProfileEmail().then((em) => { const el = $('#g-account'); if (el) el.textContent = 'Đã đăng nhập: ' + em; })
+      .catch((err) => { toast(err.message); if (!G.getToken()) renderGmail(); });
+
+    $('#btn-logout').addEventListener('click', (e) => { e.preventDefault(); G.logout(); scan = null; renderGmail(); });
+
+    $('#scan-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const from = e.target.elements.from.value;
+      const showProcessed = e.target.elements.all.checked;
+      const btn = $('#btn-scan');
+      const prog = $('#scan-progress');
+      btn.disabled = true;
+      try {
+        prog.textContent = 'Đang tìm email…';
+        const ids = await G.listShopeeMessages(from);
+        const processed = (await A.getMeta('gmailProcessed')) || {};
+        const todo = showProcessed ? ids : ids.filter((id) => !processed[id]);
+        const msgs = [];
+        for (let i = 0; i < todo.length; i += 4) {
+          prog.textContent = 'Đang đọc email ' + Math.min(i + 4, todo.length) + '/' + todo.length + '…';
+          msgs.push(...(await Promise.all(todo.slice(i, i + 4).map((id) => G.getMessage(id)))));
+        }
+        scan = await buildScan(msgs, from, showProcessed);
+        prog.textContent = 'Tìm thấy ' + ids.length + ' email' + (ids.length - todo.length ? ' (' + (ids.length - todo.length) + ' đã xử lý trước đó, đang ẩn)' : '') + '.';
+        await A.db.meta.put({ key: 'gmailLastScan', value: DateUtil.todayYMD() });
+        renderScanResults();
+      } catch (err) {
+        prog.textContent = '';
+        toast(err.message);
+        if (!G.getToken()) renderGmail();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    if (scan) renderScanResults();
+  }
+
+  /** Biến email thành danh sách món chờ duyệt, đánh dấu quà 0đ và món đã có trong app. */
+  async function buildScan(msgs, from, showProcessed) {
+    const A = window.AppDB;
+    const { cats, srcs } = await loadLookups();
+    const shopee = srcs.find((s) => s.type === 'gmail_shopee') || srcs[0];
+    const catByName = new Map(cats.map((c) => [c.name, c.id]));
+    const fallbackCat = catByName.get('Khác') || cats[0].id;
+    const existing = new Set((await A.db.products.toArray())
+      .filter((p) => p.orderId).map((p) => p.orderId + '|' + (p.rawNameFromEmail || p.name)));
+    const today = DateUtil.todayYMD();
+
+    const orders = [];
+    const unreadable = [];
+    for (const msg of msgs) {
+      const { order, text } = window.Gmail.parseMessage(msg);
+      if (!order) { unreadable.push({ id: msg.id, subject: msg.subject, text }); continue; }
+      const items = Shopee.allocate(order).map((it, i) => {
+        const exists = existing.has(order.orderId + '|' + it.rawName);
+        const gift = !it.price;
+        return {
+          key: msg.id + ':' + i,
+          rawName: it.rawName,
+          name: Shopee.shortenName(it.rawName),
+          variant: it.variant,
+          qty: it.qty,
+          listPrice: it.listPrice,
+          price: it.finalPrice,
+          categoryId: catByName.get(Shopee.guessCategory(it.rawName)) || fallbackCat,
+          status: exists ? 'exists' : gift ? 'gift' : 'new',
+          checked: !exists && !gift,
+        };
+      });
+      orders.push({ msgId: msg.id, ...order, addedAt: order.deliveredDate > today ? today : order.deliveredDate, items });
+    }
+    orders.sort((a, b) => (a.addedAt < b.addedAt ? 1 : -1));
+    return { from, showProcessed, orders, unreadable, sourceId: shopee.id, msgIds: msgs.map((m) => m.id) };
+  }
+
+  async function renderScanResults() {
+    const box = $('#scan-results');
+    if (!box || !scan) return;
+    const { cats } = await loadLookups();
+    const catOptions = (sel) => cats.map((c) => '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('');
+    const BADGE = { exists: '<span class="tag">đã có trong app</span>', gift: '<span class="tag">quà tặng 0đ</span>', new: '' };
+
+    const ordersHtml = scan.orders.map((o) =>
+      '<section class="card order">' +
+        '<h2 class="order-head">Đơn #' + esc(o.orderId) + '</h2>' +
+        '<p class="small muted">Giao ' + DateUtil.formatVN(o.addedAt) + (o.seller ? ' · ' + esc(o.seller) : '') +
+          (o.total !== null ? ' · thanh toán ' + formatPrice(o.total) : '') + '</p>' +
+        o.items.map((it) =>
+          '<div class="rev-item' + (it.checked ? '' : ' off') + '" data-key="' + esc(it.key) + '">' +
+            '<label class="rev-check"><input type="checkbox" data-f="checked"' + (it.checked ? ' checked' : '') + (it.status === 'exists' ? ' disabled' : '') + '></label>' +
+            '<div class="rev-body">' +
+              '<input class="rev-name" type="text" maxlength="120" data-f="name" value="' + esc(it.name) + '">' +
+              '<p class="small muted raw">' + esc(it.rawName) + (it.variant ? ' · ' + esc(it.variant) : '') + (it.qty > 1 ? ' · SL ' + it.qty : '') + ' ' + BADGE[it.status] + '</p>' +
+              '<div class="rev-row">' +
+                '<select data-f="categoryId">' + catOptions(it.categoryId) + '</select>' +
+                '<input type="text" inputmode="numeric" data-f="price" value="' + Number(it.price).toLocaleString('vi-VN') + '">' +
+              '</div>' +
+              (it.listPrice !== it.price && it.listPrice ? '<p class="small muted">Giá niêm yết ' + formatPrice(it.listPrice) + ', thực trả sau voucher ' + formatPrice(it.price) + '</p>' : '') +
+            '</div>' +
+          '</div>').join('') +
+      '</section>').join('');
+
+    const unreadableHtml = scan.unreadable.length
+      ? '<section class="card warn-banner"><h2>Không đọc được ' + scan.unreadable.length + ' email</h2>' +
+        '<p class="small">Mẫu email có thể đã thay đổi. Bấm "Sao chép" rồi dán gửi Claude để cập nhật bộ đọc.</p>' +
+        scan.unreadable.map((u, i) => '<div class="unread"><span class="small">' + esc(u.subject) + '</span><button class="btn small" data-copy="' + i + '">Sao chép</button></div>').join('') +
+        '</section>'
+      : '';
+
+    const empty = !scan.orders.length && !scan.unreadable.length
+      ? '<div class="card empty"><p>Không có email mới trong khoảng ngày này.</p></div>' : '';
+
+    box.innerHTML = unreadableHtml + ordersHtml + empty +
+      (scan.orders.length ? '<div class="save-bar"><span id="save-count"></span><button id="btn-save-scan" class="btn primary">Lưu vào app</button></div>' : '');
+
+    const findItem = (key) => {
+      for (const o of scan.orders) for (const it of o.items) if (it.key === key) return it;
+      return null;
+    };
+    const updateCount = () => {
+      const n = scan.orders.reduce((s, o) => s + o.items.filter((it) => it.checked && it.status !== 'exists').length, 0);
+      const el = $('#save-count');
+      if (el) el.textContent = 'Đã chọn ' + n + ' món';
+      const b = $('#btn-save-scan');
+      if (b) b.textContent = n ? 'Lưu ' + n + ' món' : 'Đánh dấu đã xem';
+    };
+    updateCount();
+
+    box.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('change', () => {
+      const row = el.closest('[data-key]');
+      const it = findItem(row.dataset.key);
+      const f = el.dataset.f;
+      if (f === 'checked') { it.checked = el.checked; row.classList.toggle('off', !el.checked); updateCount(); }
+      else if (f === 'price') { const v = parsePrice(el.value); it.price = v === '' ? null : v; el.value = v === '' ? '' : v.toLocaleString('vi-VN'); }
+      else it[f] = el.value;
+    }));
+
+    box.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      const u = scan.unreadable[Number(b.dataset.copy)];
+      try { await navigator.clipboard.writeText(u.subject + '\n\n' + u.text.replace(/\n{3,}/g, '\n\n')); toast('Đã sao chép'); }
+      catch (e) { toast('Không sao chép được'); }
+    }));
+
+    const saveBtn = $('#btn-save-scan');
+    if (saveBtn) saveBtn.addEventListener('click', async () => {
+      const A = window.AppDB;
+      const chosen = [];
+      scan.orders.forEach((o) => o.items.forEach((it) => { if (it.checked && it.status !== 'exists') chosen.push({ o, it }); }));
+      for (const { it } of chosen) {
+        if (!A.cleanName(it.name)) { toast('Có món chưa có tên'); return; }
+      }
+      saveBtn.disabled = true;
+      try {
+        for (const { o, it } of chosen) {
+          await A.addProduct({
+            name: it.name, price: it.price, categoryId: it.categoryId, sourceId: scan.sourceId,
+            addedAt: o.addedAt, orderId: o.orderId, rawNameFromEmail: it.rawName,
+          });
+        }
+        // Ghi nhớ các email đã xử lý để lần quét sau không hiện lại.
+        const processed = (await A.getMeta('gmailProcessed')) || {};
+        scan.orders.forEach((o) => { processed[o.msgId] = DateUtil.todayYMD(); });
+        await A.db.meta.put({ key: 'gmailProcessed', value: processed });
+        toast(chosen.length ? 'Đã lưu ' + chosen.length + ' món' : 'Đã đánh dấu các email là đã xem');
+        scan = null;
+        location.hash = '#/';
+      } catch (err) {
+        toast('Lỗi khi lưu: ' + err.message);
+        saveBtn.disabled = false;
+      }
+    });
+  }
+
   // ---------------- Router ----------------
   async function route() {
+    // Google vừa chuyển về sau khi đăng nhập (#access_token=...).
+    const oauth = window.Gmail.handleRedirect();
+    if (oauth && oauth !== 'ok') toast(oauth === 'error:access_denied' ? 'Bạn chưa cho phép đọc Gmail' : 'Đăng nhập Google không thành công (' + oauth.slice(6) + ')');
     const h = location.hash || '#/';
     try {
       if (h === '#/new') return await renderForm(null);
@@ -640,6 +891,7 @@
       if (h === '#/manage') return await renderManage();
       if (h === '#/info') return await renderInfo();
       if (h === '#/review') return await renderReview();
+      if (h === '#/gmail') return await renderGmail();
       return await renderList();
     } catch (err) {
       console.error(err);
