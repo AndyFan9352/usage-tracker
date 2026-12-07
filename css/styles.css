@@ -243,3 +243,36 @@ code { font-size: 12px; word-break: break-all; background: rgba(127,127,127,.12)
 }
 .form label.check input { -webkit-appearance: checkbox; appearance: auto; width: 20px; height: 20px; padding: 0; accent-color: var(--brand); }
 .footnote a { color: var(--muted); }
+
+/* ---------- Bước 6 ---------- */
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 label { font-size: 13px; }
+.exp, .soon { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; vertical-align: 2px; white-space: nowrap; }
+.exp { background: rgba(198,40,40,.15); color: var(--err); }
+.soon { background: rgba(178,94,0,.15); color: var(--warn); }
+.exp-banner { border-left: 4px solid var(--err); }
+.rem-setting { border-top: 1px solid rgba(127,127,127,.15); padding-top: 12px; margin-bottom: 12px; }
+.form label.switch-row { display: flex; justify-content: space-between; align-items: center; color: var(--text); font-size: 16px; }
+.form input.switch {
+  -webkit-appearance: none; appearance: none; width: 50px; height: 30px; border-radius: 15px; margin: 0; padding: 0;
+  background: rgba(127,127,127,.3); border: 0; position: relative; transition: background .2s; flex: none;
+}
+.form input.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .2s;
+}
+.form input.switch:checked { background: var(--brand); }
+.form input.switch:checked::after { left: 23px; }
+.rem-fields { margin-top: 10px; }
+#rem-hint { margin: 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; }
+.kv-note { margin: 10px 0 0; }
+.menu { list-style: none; margin: 0; padding: 0; }
+.menu li { border-bottom: 1px solid rgba(127,127,127,.15); display: flex; justify-content: space-between; padding: 12px 0; }
+.menu li:last-child { border-bottom: 0; }
+.menu li a { display: flex; justify-content: space-between; width: 100%; color: inherit; text-decoration: none; }
+.back-link { display: inline-block; color: var(--brand); text-decoration: none; margin-bottom: 10px; font-weight: 600; }
+.tabbar a { font-size: 14px; }
+.row2 { align-items: end; }

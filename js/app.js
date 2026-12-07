@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '0.5.2 (Bước 5)';
+  const APP_VERSION = '0.6.0 (Bước 6)';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -75,15 +75,31 @@
     return parts.join(' · ');
   }
 
+  function expiryTag(ex) {
+    if (!ex) return '';
+    return ex.kind === 'expired' ? ' <span class="exp">Đã hết hạn</span>'
+      : ' <span class="soon">' + (ex.left === 0 ? 'Hết hạn hôm nay' : 'Còn ' + ex.left + ' ngày') + '</span>';
+  }
+
   function remindersHtml(rem) {
     let html = '';
-    if (rem.unused.length) {
-      html += '<section class="card banner warn-banner"><h2>Chưa dùng sau ' + window.AppDB.RULES.UNUSED_REMINDER_DAYS + ' ngày</h2><ul class="rem-list">' +
-        rem.unused.map((r) =>
-          '<li data-id="' + esc(r.product.id) + '"><a href="#/p/' + esc(r.product.id) + '"><strong>' + esc(r.product.name) + '</strong><span class="muted small"> · ' + r.age + ' ngày</span></a>' +
+    if (rem.due.length) {
+      html += '<section class="card banner warn-banner"><h2>Cần dùng hôm nay</h2><ul class="rem-list">' +
+        rem.due.map((r) =>
+          '<li data-id="' + esc(r.product.id) + '"><a href="#/p/' + esc(r.product.id) + '"><strong>' + esc(r.product.name) + '</strong><span class="muted small"> · ' +
+            (r.lastUsed ? r.idle + ' ngày chưa dùng' : 'chưa dùng lần nào (' + r.age + ' ngày)') + '</span></a>' +
           '<div class="rem-actions"><button class="btn small" data-act="use">Đã dùng hôm nay</button>' +
-          '<button class="btn small" data-act="snooze">Nhắc lại sau</button>' +
-          '<button class="btn small ghost" data-act="dismiss">Bỏ qua</button></div></li>').join('') +
+          '<button class="btn small" data-act="snooze">Nhắc lại mai</button>' +
+          '<button class="btn small ghost" data-act="skip">Bỏ qua lần này</button></div></li>').join('') +
+        '</ul></section>';
+    }
+    if (rem.expiry.length) {
+      html += '<section class="card banner exp-banner"><h2>Hết hạn / sắp hết hạn</h2><ul class="rem-list">' +
+        rem.expiry.map((r) =>
+          '<li data-id="' + esc(r.product.id) + '"><a href="#/p/' + esc(r.product.id) + '"><strong>' + esc(r.product.name) + '</strong>' + expiryTag(r) +
+            '<span class="muted small"> · ' + DateUtil.formatVN(r.product.expiryDate).slice(0, 5) + '</span></a>' +
+          (r.kind === 'expired' ? '<div class="rem-actions"><button class="btn small" data-act="stop">Ngừng theo dõi</button>' +
+            '<button class="btn small ghost" data-act="expkeep">Bỏ qua</button></div>' : '') + '</li>').join('') +
         '</ul></section>';
     }
     if (rem.stopSuggest.length) {
@@ -102,6 +118,7 @@
     const A = window.AppDB;
     const today = DateUtil.todayYMD();
     const { cats, catMap, srcMap } = await loadLookups();
+    const settings = await A.getSettings();
     const [all, stats, rem] = await Promise.all([
       A.db.products.orderBy('addedAt').reverse().toArray(), A.getUsageStats(today), A.getReminders(today),
     ]);
@@ -124,7 +141,7 @@
       const st = stats.get(p.id) || A.EMPTY_STATS;
       const canUse = p.status !== 'stopped';
       return '<li class="product" data-id="' + esc(p.id) + '"><a class="p-link" href="#/p/' + esc(p.id) + '">' +
-        '<span class="p-name">' + esc(p.name) + (p.satisfaction ? ' <span class="sat-tag sat-' + p.satisfaction + '">' + p.satisfaction + '</span>' : '') + '</span>' +
+        '<span class="p-name">' + esc(p.name) + expiryTag(A.expiryState(p, today, settings)) + (p.satisfaction ? ' <span class="sat-tag sat-' + p.satisfaction + '">' + p.satisfaction + '</span>' : '') + '</span>' +
         '<span class="p-meta">' + esc(cat ? cat.name : '?') + ' · ' + esc(src ? src.name : '?') +
           (p.price !== null && p.price !== undefined ? ' · ' + formatPrice(p.price) : '') + '</span>' +
         '<span class="p-usage' + (st.count30 ? '' : ' none') + '">' + usageLine(st) + '</span></a>' +
@@ -176,9 +193,12 @@
         } else if (act === 'snooze') {
           await A.snoozeReminder(id);
           toast('Sẽ nhắc lại vào ngày mai');
-        } else if (act === 'dismiss') {
-          await A.dismissReminder(id);
-          toast('Sẽ không nhắc món này nữa');
+        } else if (act === 'skip') {
+          await A.skipReminder(id);
+          toast('Đã bỏ qua lần nhắc này');
+        } else if (act === 'expkeep') {
+          await A.dismissExpirySuggest(id);
+          toast('Đã bỏ qua gợi ý');
         } else if (act === 'stop') {
           await A.setTracking(id, false);
           toast('Đã chuyển sang Ngừng theo dõi');
@@ -205,6 +225,10 @@
     const logs = (await A.db.usageLogs.where('productId').equals(id).toArray())
       .sort((a, b) => (a.usedDate < b.usedDate ? 1 : -1));
     const stopped = p.status === 'stopped';
+    const settings = await A.getSettings();
+    const ex = A.expiryState(p, today, settings);
+    const rcfg = A.reminderOf(p, settings);
+    const nextRem = A.nextReminderDate(p, st.lastUsed, settings);
     const cat = catMap.get(p.categoryId);
     const src = srcMap.get(p.sourceId);
 
@@ -231,7 +255,7 @@
 
     view().innerHTML =
       '<section class="card">' +
-        '<h2 class="detail-name">' + esc(p.name) + (stopped ? ' <span class="tag">ngừng theo dõi</span>' : '') + '</h2>' +
+        '<h2 class="detail-name">' + esc(p.name) + expiryTag(ex) + (stopped ? ' <span class="tag">ngừng theo dõi</span>' : '') + '</h2>' +
         '<p class="muted small">' + esc(cat ? cat.name : '?') + ' · ' + esc(src ? src.name : '?') +
           (p.price !== null && p.price !== undefined ? ' · ' + formatPrice(p.price) : '') +
           ' · vào app ' + DateUtil.formatVN(p.addedAt) + '</p>' +
@@ -242,6 +266,16 @@
         '</div>' +
         (stopped ? '' : '<button id="use-today" class="btn ' + (st.usedToday ? '' : 'primary') + ' block">' + (st.usedToday ? '✓ Đã dùng hôm nay' : 'Dùng hôm nay') + '</button>') +
       '</section>' +
+      (ex && ex.kind === 'expired' && !stopped && !p.expirySuggestDismissedAt
+        ? '<section class="card exp-banner"><h2>Món này đã hết hạn</h2><p class="small">Hạn sử dụng ' + DateUtil.formatVN(p.expiryDate) +
+          ' (' + -ex.left + ' ngày trước). Bạn có muốn ngừng theo dõi?</p>' +
+          '<div class="rem-actions"><button class="btn small" id="exp-stop">Ngừng theo dõi</button><button class="btn small ghost" id="exp-keep">Bỏ qua</button></div></section>'
+        : '') +
+      '<section class="card"><h2>Hạn dùng &amp; nhắc nhở</h2><dl class="kv">' +
+        '<dt>Hạn sử dụng</dt><dd>' + (p.expiryDate ? DateUtil.formatVN(p.expiryDate) : 'Không có') + '</dd>' +
+        '<dt>Nhắc sử dụng</dt><dd>' + (rcfg.enabled ? 'Bật · sau ' + rcfg.start + ' ngày, lặp mỗi ' + rcfg.interval + ' ngày' : 'Tắt') + '</dd>' +
+        (nextRem && !stopped ? '<dt>Lần nhắc tới</dt><dd>' + (nextRem <= today ? 'Hôm nay' : DateUtil.formatVN(nextRem)) + ' (nếu không dùng)</dd>' : '') +
+      '</dl><p class="small muted kv-note">Sửa ở nút "Sửa thông tin" cuối trang.</p></section>' +
       '<section class="card"><h2>Bạn thấy món này thế nào?</h2><div class="sat-pick">' +
         A.SATISFACTION.slice().reverse().map((v) => '<button class="sat-btn sat-' + v + (p.satisfaction === v ? ' on' : '') + '" data-sat="' + v + '">' + SAT_LABEL[v] + '</button>').join('') +
       '</div><p class="muted small">' + (p.satisfaction ? 'Bấm lại mức đang chọn để bỏ đánh giá.' : 'Chưa đánh giá. Bạn có thể đổi bất cứ lúc nào.') + '</p></section>' +
@@ -280,6 +314,11 @@
       refresh();
     }));
 
+    const expStop = $('#exp-stop');
+    if (expStop) expStop.addEventListener('click', async () => { await A.setTracking(id, false); toast('Đã ngừng theo dõi'); refresh(); });
+    const expKeep = $('#exp-keep');
+    if (expKeep) expKeep.addEventListener('click', async () => { await A.dismissExpirySuggest(id); toast('Đã bỏ qua gợi ý'); refresh(); });
+
     const useBtn = $('#use-today');
     if (useBtn) useBtn.addEventListener('click', () => (st.usedToday ? delDay(today) : addDay(today)));
     view().querySelectorAll('.cal-cell[data-date]').forEach((c) => c.addEventListener('click', () => {
@@ -314,10 +353,11 @@
     setTab('products', editing ? 'Sửa sản phẩm' : 'Thêm sản phẩm');
 
     const { cats, srcs } = await loadLookups();
+    const settings = await window.AppDB.getSettings();
     const today = DateUtil.todayYMD();
     const manualSrc = srcs.find((s) => s.isDefault && s.type === 'manual_or_custom');
     const p = editing || {
-      name: '', price: null, orderId: null, addedAt: today,
+      name: '', price: null, orderId: null, addedAt: today, expiryDate: null,
       categoryId: sessionStorage.getItem('lastCat') || '',
       sourceId: sessionStorage.getItem('lastSrc') || (manualSrc ? manualSrc.id : ''),
     };
@@ -337,7 +377,18 @@
         '<div class="inline-new" id="new-src" hidden><input type="text" maxlength="40" placeholder="VD: Lazada, Siêu thị"><button type="button" class="btn small">Lưu</button></div>' +
         '<label>Ngày đưa vào app <span class="req">*</span>' +
           '<input name="addedAt" type="date" max="' + today + '" value="' + esc(p.addedAt) + '" required></label>' +
-        '<p class="small muted">Mốc này dùng để tính nhắc nhở 14 ngày. Món mua từ trước thì chọn ngày nhận hàng.</p>' +
+        '<p class="small muted">Mốc này dùng để tính chi tiêu và ngày bắt đầu nhắc. Món mua từ trước thì chọn ngày nhận hàng.</p>' +
+        '<label>Hạn sử dụng (không bắt buộc)' +
+          '<input name="expiryDate" type="date" value="' + esc(p.expiryDate || '') + '"></label>' +
+        (function () {
+          const r = window.AppDB.reminderOf(p, settings);
+          return '<div class="rem-setting">' +
+            '<label class="switch-row"><strong>Nhắc sử dụng</strong><input name="reminderEnabled" type="checkbox" class="switch"' + (r.enabled ? ' checked' : '') + '></label>' +
+            '<div class="rem-fields"' + (r.enabled ? '' : ' hidden') + '><div class="row2">' +
+              '<label>Bắt đầu nhắc sau (ngày)<input name="reminderStartDays" type="number" inputmode="numeric" min="1" max="365" value="' + r.start + '"></label>' +
+              '<label>Lặp lại nếu không dùng (ngày)<input name="reminderIntervalDays" type="number" inputmode="numeric" min="1" max="365" value="' + r.interval + '"></label>' +
+            '</div><p class="small muted" id="rem-hint"></p></div></div>';
+        })() +
         '<label>Mã đơn hàng (không bắt buộc)' +
           '<input name="orderId" type="text" maxlength="40" autocomplete="off" value="' + esc(p.orderId || '') + '"></label>' +
         '<p id="form-error" class="error" hidden></p>' +
@@ -348,6 +399,23 @@
 
     const form = $('#product-form');
     const priceInput = form.elements.price;
+
+    // Gợi ý ngày nhắc đầu tiên, cập nhật khi đổi số ngày.
+    function updateRemHint() {
+      const el = $('#rem-hint');
+      const on = form.elements.reminderEnabled.checked;
+      $('.rem-fields', form).hidden = !on;
+      const x = Number(form.elements.reminderStartDays.value);
+      const y = Number(form.elements.reminderIntervalDays.value);
+      const added = form.elements.addedAt.value;
+      if (!el || !on || !(x > 0) || !(y > 0) || !DateUtil.isValidYMD(added)) { if (el) el.textContent = ''; return; }
+      el.textContent = 'Nhắc lần đầu vào ' + DateUtil.formatVN(DateUtil.addDaysYMD(added, x)) +
+        ' nếu chưa dùng. Sau đó, cứ ' + y + ' ngày không dùng thì nhắc lại.';
+    }
+    ['reminderEnabled', 'reminderStartDays', 'reminderIntervalDays', 'addedAt'].forEach((n) =>
+      form.elements[n].addEventListener('input', updateRemHint));
+    form.elements.reminderEnabled.addEventListener('change', updateRemHint);
+    updateRemHint();
     priceInput.addEventListener('blur', () => {
       const v = parsePrice(priceInput.value);
       priceInput.value = v === '' ? '' : v.toLocaleString('vi-VN');
@@ -400,6 +468,10 @@
         sourceId: form.elements.sourceId.value,
         addedAt: form.elements.addedAt.value,
         orderId: form.elements.orderId.value,
+        expiryDate: form.elements.expiryDate.value || null,
+        reminderEnabled: form.elements.reminderEnabled.checked,
+        reminderStartDays: form.elements.reminderStartDays.value,
+        reminderIntervalDays: form.elements.reminderIntervalDays.value,
       };
       try {
         if (editing) {
@@ -435,7 +507,7 @@
 
   // ---------------- Danh mục & Nguồn ----------------
   async function renderManage() {
-    setTab('manage', 'Danh mục & Nguồn');
+    setTab('settings', 'Danh mục & Nguồn');
     const { db, addCategory, addSource } = window.AppDB;
     const { cats, srcs } = await loadLookups();
     const products = await db.products.toArray();
@@ -445,6 +517,7 @@
       '<li><span>' + esc(x.name) + (x.isDefault ? ' <span class="tag">mặc định</span>' : '') + '</span><span class="muted">' + countBy(key, x.id) + ' món</span></li>').join('');
 
     view().innerHTML =
+      backLink() +
       '<section class="card"><h2>Danh mục</h2><ul class="simple-list">' + list(cats, 'categoryId') + '</ul>' +
         '<form class="inline-new" id="add-cat"><input type="text" maxlength="40" placeholder="Thêm danh mục mới"><button class="btn small">Thêm</button></form></section>' +
       '<section class="card"><h2>Nguồn mua</h2><ul class="simple-list">' + list(srcs, 'sourceId') + '</ul>' +
@@ -569,7 +642,7 @@
   }
 
   async function renderInfo() {
-    setTab('info', 'Sao lưu');
+    setTab('settings', 'Sao lưu');
     const A = window.AppDB;
     const counts = await A.getCounts();
     const persisted = await A.requestPersistentStorage();
@@ -583,6 +656,7 @@
     const exportAge = lastExport ? DateUtil.daysBetween(lastExport, DateUtil.todayYMD()) : null;
 
     view().innerHTML =
+      backLink() +
       (!isStandalone() && isIOS() ? installHint() : '') +
       '<section class="card"><h2>Sao lưu dữ liệu</h2>' +
         '<p class="small">Dữ liệu chỉ nằm trên máy này. Hãy xuất file sao lưu định kỳ và trước khi đổi điện thoại.</p>' +
@@ -878,6 +952,51 @@
     });
   }
 
+  // ---------------- Cài đặt (Bước 6) ----------------
+  async function renderSettings() {
+    setTab('settings', 'Cài đặt');
+    const A = window.AppDB;
+    const st = await A.getSettings();
+    const persisted = await A.requestPersistentStorage();
+    view().innerHTML =
+      '<form id="settings-form" class="card form"><h2>Nhắc sử dụng mặc định</h2>' +
+        '<p class="small muted">Áp dụng cho món mới (nhập tay và quét Gmail) và các món chưa cài riêng.</p>' +
+        '<div class="row2"><label>Bắt đầu nhắc sau (ngày)<input name="reminderStartDays" type="number" inputmode="numeric" min="1" max="365" value="' + st.reminderStartDays + '"></label>' +
+        '<label>Lặp lại nếu không dùng (ngày)<input name="reminderIntervalDays" type="number" inputmode="numeric" min="1" max="365" value="' + st.reminderIntervalDays + '"></label></div>' +
+        '<label>Báo "sắp hết hạn" trước (ngày)<input name="expirySoonDays" type="number" inputmode="numeric" min="1" max="365" value="' + st.expirySoonDays + '"></label>' +
+        '<label class="check"><input name="applyAll" type="checkbox"> Áp dụng mặc định mới cho tất cả món đang có</label>' +
+        '<div class="actions"><button class="btn primary">Lưu cài đặt</button></div>' +
+      '</form>' +
+      '<section class="card"><h2>Quản lý</h2><ul class="menu">' +
+        '<li><a href="#/manage"><span>📂 Danh mục &amp; Nguồn mua</span><span class="muted">›</span></a></li>' +
+        '<li><a href="#/info"><span>💾 Sao lưu &amp; khôi phục</span><span class="muted">›</span></a></li>' +
+        '<li><a href="#/gmail"><span>📧 Quét Gmail (Google Client ID)</span><span class="muted">›</span></a></li>' +
+        '<li><span class="muted">🔔 Thông báo</span><span class="muted small">sắp có</span></li>' +
+      '</ul></section>' +
+      '<section class="card"><h2>Thông tin</h2><dl class="status">' +
+        '<dt>Lưu trữ lâu dài</dt><dd>' + (persisted === true ? '<span class="badge ok">Đã bật</span>' : '<span class="badge warn">' + (isStandalone() ? 'Chưa được cấp' : 'Hãy cài ra màn hình chính') + '</span>') + '</dd>' +
+        '<dt>Phiên bản</dt><dd>' + APP_VERSION + '</dd></dl></section>';
+
+    $('#settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target.elements;
+      if (f.applyAll.checked && !confirm('Đổi số ngày nhắc của TẤT CẢ món đang có theo mức mặc định mới? (Món đang tắt nhắc vẫn giữ tắt.)')) return;
+      try {
+        await A.saveSettings({
+          reminderStartDays: f.reminderStartDays.value,
+          reminderIntervalDays: f.reminderIntervalDays.value,
+          expirySoonDays: f.expirySoonDays.value,
+        }, f.applyAll.checked);
+        toast('Đã lưu cài đặt');
+        renderSettings();
+      } catch (err) { toast(err.message); }
+    });
+  }
+
+  function backLink() {
+    return '<a class="back-link" href="#/settings">‹ Cài đặt</a>';
+  }
+
   // ---------------- Router ----------------
   async function route() {
     // Google vừa chuyển về sau khi đăng nhập (#access_token=...).
@@ -891,6 +1010,7 @@
       if (h === '#/manage') return await renderManage();
       if (h === '#/info') return await renderInfo();
       if (h === '#/review') return await renderReview();
+      if (h === '#/settings') return await renderSettings();
       if (h === '#/gmail') return await renderGmail();
       return await renderList();
     } catch (err) {

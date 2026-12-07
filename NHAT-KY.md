@@ -84,6 +84,20 @@
 - `addedAt` = ngày "giao thành công" trong email. Nguồn = Shopee. Lưu thêm `orderId` và `rawNameFromEmail`.
 - Email không đọc được hiện riêng, có nút **Sao chép** nội dung để gửi Claude sửa bộ đọc.
 
+## Bước 6: Hạn sử dụng, nhắc nhở từng món, tab Cài đặt
+
+**Đã làm**
+- Mỗi món có thêm: `expiryDate` (không bắt buộc), `reminderEnabled`, `reminderStartDays` (X), `reminderIntervalDays` (Y). Món cũ chưa có các trường này thì theo mặc định trong Cài đặt (bật, 14/7), nên KHÔNG cần đổi `db.version`.
+- Quy tắc nhắc mới: tới hạn = `addedAt + X` nếu chưa dùng lần nào; nếu đã dùng = `lần dùng gần nhất + Y` (không sớm hơn `addedAt + X`). Khung **Cần dùng hôm nay** thay cho "Chưa dùng sau 14 ngày".
+  - "Nhắc lại mai": hoãn 1 ngày. "Bỏ qua lần này": hoãn Y ngày (dùng chung trường `reminderSnoozedUntil`). Tắt hẳn: tắt công tắc ở màn Sửa.
+- Hạn dùng: "sắp hết hạn" khi còn <= N ngày (Cài đặt, mặc định 7), chỉ hiện để biết. Đã quá hạn: nhãn đỏ + gợi ý Ngừng theo dõi / Bỏ qua (`expirySuggestDismissedAt`).
+- Tab **Cài đặt** (lưu trong `meta.settings`): mức nhắc mặc định, mốc sắp hết hạn, tuỳ chọn áp dụng cho tất cả món (chỉ đổi số ngày, món đang tắt nhắc vẫn giữ tắt). Gom Danh mục, Sao lưu, Quét Gmail vào đây. File sao lưu có kèm `settings`.
+
+**Lỗi dễ gặp, nên tránh**
+- Tuỳ chọn "áp dụng cho tất cả" lúc đầu bật lại cả món người dùng đã tắt nhắc. Chỉ ghi đè số ngày, không đụng bật/tắt.
+- Công tắc bật/tắt làm bằng `<input type="checkbox">` + CSS `appearance: none`, không cần thư viện.
+- Nhãn 2 dòng trong lưới 2 cột làm lệch ô nhập: dùng `align-items: end`.
+
 ## Cấu trúc Parser Gmail Shopee
 - Người gửi `info@mail.shopee.vn`, tiêu đề `Đơn hàng #<mã> đã giao hàng thành công`. Dùng email "đã giao" thay vì "xác nhận đặt hàng" để không lấy đơn bị huỷ.
 - Câu mở đầu: `Đơn hàng #X của bạn đã được giao thành công ngày DD/MM/YYYY.` -> ngày giao.

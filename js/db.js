@@ -11,7 +11,13 @@
  *               stoppedAt: YYYY-MM-DD | null,
  *               reminderSnoozedUntil: YYYY-MM-DD | null  // "Nhắc lại sau" (hoãn 1 ngày)
  *               stopSuggestDismissedAt: YYYY-MM-DD | null // đã bấm bỏ qua gợi ý ngừng theo dõi
- *               reminderDismissedAt: YYYY-MM-DD | null    // đã bấm "Bỏ qua" nhắc 14 ngày (không nhắc lại món này)
+ *               reminderDismissedAt: (cũ, Bước 3, không còn dùng)
+ *               --- Bước 6 ---
+ *               expiryDate: YYYY-MM-DD | null           // hạn sử dụng (không bắt buộc)
+ *               expirySuggestDismissedAt: YYYY-MM-DD | null // đã bỏ qua gợi ý ngừng theo dõi vì hết hạn
+ *               reminderEnabled: boolean | undefined     // undefined = theo mặc định (bật)
+ *               reminderStartDays / reminderIntervalDays: number | undefined // undefined = theo Cài đặt
+ *               reminderSnoozedUntil: dùng chung cho "Nhắc lại mai" (+1 ngày) và "Bỏ qua lần này" (+Y ngày)
  *               createdAt, updatedAt }
  *               - price = giá thực trả CUỐI CÙNG (sau khi chia voucher). Số lượng > 1 vẫn là 1 sản phẩm.
  * usageLogs   { id, productId, usedDate (YYYY-MM-DD), createdAt }
@@ -162,7 +168,28 @@
     if (!(await db.sources.get(input.sourceId))) throw new Error('Vui lòng chọn nguồn mua');
 
     const orderId = cleanName(input.orderId) || null;
-    return { name, price, addedAt, categoryId: input.categoryId, sourceId: input.sourceId, orderId };
+    const out = { name, price, addedAt, categoryId: input.categoryId, sourceId: input.sourceId, orderId };
+
+    // Bước 6: hạn sử dụng + nhắc nhở (chỉ kiểm tra khi form có gửi lên).
+    if ('expiryDate' in input) {
+      const e = input.expiryDate || null;
+      if (e && !DateUtil.isValidYMD(e)) throw new Error('Hạn sử dụng không hợp lệ');
+      out.expiryDate = e;
+    }
+    if ('reminderEnabled' in input) {
+      out.reminderEnabled = !!input.reminderEnabled;
+      if (out.reminderEnabled) {
+        out.reminderStartDays = checkDays(input.reminderStartDays, 'Số ngày bắt đầu nhắc');
+        out.reminderIntervalDays = checkDays(input.reminderIntervalDays, 'Số ngày lặp lại');
+      }
+    }
+    return out;
+  }
+
+  function checkDays(v, label) {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 365) throw new Error(label + ' phải từ 1 đến 365');
+    return n;
   }
 
   /** Thêm sản phẩm nhập tay. */
@@ -184,6 +211,11 @@
       reminderSnoozedUntil: null,
       stopSuggestDismissedAt: null,
       reminderDismissedAt: null,
+      expiryDate: v.expiryDate || null,
+      expirySuggestDismissedAt: null,
+      reminderEnabled: v.reminderEnabled,
+      reminderStartDays: v.reminderStartDays,
+      reminderIntervalDays: v.reminderIntervalDays,
       createdAt: now,
       updatedAt: now,
     };
@@ -257,45 +289,122 @@
 
   const EMPTY_STATS = Object.freeze({ total: 0, count30: 0, lastUsed: null, usedToday: false, dates: new Set() });
 
+  // ---------- Bước 6: cài đặt, quy tắc nhắc mới, hạn sử dụng ----------
+
+  const DEFAULT_SETTINGS = Object.freeze({ reminderStartDays: 14, reminderIntervalDays: 7, expirySoonDays: 7 });
+
+  async function getSettings() {
+    const s = (await db.meta.get('settings')) || {};
+    return { ...DEFAULT_SETTINGS, ...(s.value || {}) };
+  }
+
+  /** Lưu cài đặt. applyToAll = ghi mức nhắc mặc định mới vào tất cả món đang có. */
+  async function saveSettings(input, applyToAll) {
+    const v = {
+      reminderStartDays: checkDays(input.reminderStartDays, 'Số ngày bắt đầu nhắc'),
+      reminderIntervalDays: checkDays(input.reminderIntervalDays, 'Số ngày lặp lại'),
+      expirySoonDays: checkDays(input.expirySoonDays, 'Số ngày báo sắp hết hạn'),
+    };
+    await db.meta.put({ key: 'settings', value: v });
+    if (applyToAll) {
+      // Chỉ đổi số ngày; món nào đang tắt nhắc thì vẫn giữ tắt.
+      await db.products.toCollection().modify({
+        reminderStartDays: v.reminderStartDays, reminderIntervalDays: v.reminderIntervalDays,
+      });
+    }
+    return v;
+  }
+
+  /** Cài nhắc thực tế của 1 món (món cũ chưa có cài riêng thì theo mặc định, bật). */
+  function reminderOf(p, settings) {
+    return {
+      enabled: p.reminderEnabled !== false,
+      start: p.reminderStartDays || settings.reminderStartDays,
+      interval: p.reminderIntervalDays || settings.reminderIntervalDays,
+      custom: p.reminderStartDays !== undefined && p.reminderStartDays !== null,
+    };
+  }
+
+  /**
+   * Ngày tới hạn nhắc (chưa tính hoãn): lần đầu = addedAt + X; sau khi có dùng = lần dùng gần nhất + Y
+   * (nhưng không sớm hơn addedAt + X). null nếu tắt nhắc hoặc đã ngừng theo dõi.
+   */
+  function reminderDueDate(p, lastUsed, settings) {
+    const r = reminderOf(p, settings);
+    if (!r.enabled || p.status === 'stopped') return null;
+    const first = DateUtil.addDaysYMD(p.addedAt, r.start);
+    if (!lastUsed) return first;
+    const next = DateUtil.addDaysYMD(lastUsed, r.interval);
+    return next > first ? next : first;
+  }
+
+  /** Ngày sẽ nhắc tiếp theo (đã tính hoãn), để hiển thị. */
+  function nextReminderDate(p, lastUsed, settings) {
+    const due = reminderDueDate(p, lastUsed, settings);
+    if (!due) return null;
+    return p.reminderSnoozedUntil && p.reminderSnoozedUntil > due ? p.reminderSnoozedUntil : due;
+  }
+
+  /** 'expired' | 'soon' | null, kèm số ngày còn lại (âm = đã quá hạn). */
+  function expiryState(p, today, settings) {
+    if (!p.expiryDate) return null;
+    const left = DateUtil.daysBetween(today, p.expiryDate);
+    if (left < 0) return { kind: 'expired', left };
+    if (left <= settings.expirySoonDays) return { kind: 'soon', left };
+    return null;
+  }
+
   /**
    * Danh sách cần nhắc khi mở app.
-   * unused: đang theo dõi, CHƯA có lượt dùng nào, đã >= 14 ngày từ addedAt, chưa Bỏ qua, hết thời gian hoãn.
+   * due: tới hạn nhắc dùng hôm nay (đang theo dõi, bật nhắc, hết hoãn).
+   * expiry: đã hết hạn (chưa bỏ qua) hoặc sắp hết hạn.
    * stopSuggest: đang theo dõi, đã >= 60 ngày từ addedAt, chưa Bỏ qua gợi ý.
    */
   async function getReminders(today) {
     const t = today || DateUtil.todayYMD();
-    const [products, stats] = await Promise.all([db.products.toArray(), getUsageStats(t)]);
-    const unused = [];
+    const [products, stats, settings] = await Promise.all([db.products.toArray(), getUsageStats(t), getSettings()]);
+    const due = [];
+    const expiry = [];
     const stopSuggest = [];
     for (const p of products) {
       if (p.status === 'stopped') continue;
       const age = DateUtil.daysBetween(p.addedAt, t);
-      const st = stats.get(p.id);
-      if (!st && age >= RULES.UNUSED_REMINDER_DAYS && !p.reminderDismissedAt &&
-          (!p.reminderSnoozedUntil || p.reminderSnoozedUntil <= t)) {
-        unused.push({ product: p, age });
+      const st = stats.get(p.id) || EMPTY_STATS;
+      const next = nextReminderDate(p, st.lastUsed, settings);
+      if (next && next <= t && !st.usedToday) {
+        due.push({ product: p, age, lastUsed: st.lastUsed, idle: st.lastUsed ? DateUtil.daysBetween(st.lastUsed, t) : age });
       }
+      const ex = expiryState(p, t, settings);
+      if (ex && !(ex.kind === 'expired' && p.expirySuggestDismissedAt)) expiry.push({ product: p, ...ex });
       if (age >= RULES.STOP_SUGGEST_DAYS && !p.stopSuggestDismissedAt) {
-        stopSuggest.push({ product: p, age, stats: st || EMPTY_STATS });
+        stopSuggest.push({ product: p, age, stats: st });
       }
     }
-    unused.sort((a, b) => b.age - a.age);
+    due.sort((a, b) => b.idle - a.idle);
+    expiry.sort((a, b) => a.left - b.left);
     stopSuggest.sort((a, b) => b.age - a.age);
-    return { unused, stopSuggest };
+    return { due, expiry, stopSuggest, settings };
   }
 
   function touch(id, changes) {
     return db.products.update(id, { ...changes, updatedAt: DateUtil.nowISO() });
   }
 
-  /** "Nhắc lại sau": hoãn nhắc 14 ngày thêm SNOOZE_DAYS ngày. */
+  /** "Nhắc lại mai": hoãn 1 ngày. */
   function snoozeReminder(id) {
     return touch(id, { reminderSnoozedUntil: DateUtil.addDaysYMD(DateUtil.todayYMD(), RULES.SNOOZE_DAYS) });
   }
 
-  /** "Bỏ qua": không nhắc 14 ngày cho món này nữa. */
-  function dismissReminder(id) {
-    return touch(id, { reminderDismissedAt: DateUtil.todayYMD() });
+  /** "Bỏ qua lần này": không nhắc tới chu kỳ sau (+Y ngày). */
+  async function skipReminder(id) {
+    const [p, settings] = await Promise.all([db.products.get(id), getSettings()]);
+    const r = reminderOf(p, settings);
+    return touch(id, { reminderSnoozedUntil: DateUtil.addDaysYMD(DateUtil.todayYMD(), r.interval) });
+  }
+
+  /** Bỏ qua gợi ý ngừng theo dõi vì hết hạn. */
+  function dismissExpirySuggest(id) {
+    return touch(id, { expirySuggestDismissedAt: DateUtil.todayYMD() });
   }
 
   /** Bỏ qua gợi ý ngừng theo dõi. */
@@ -334,6 +443,7 @@
       exportedAt: DateUtil.nowISO(),
       exportedDate: DateUtil.todayYMD(),
       counts: Object.fromEntries(TABLES.map((t) => [t, data[t].length])),
+      settings: await getSettings(),
       data,
     };
   }
@@ -376,7 +486,8 @@
       seen.add(k);
       usageLogs.push(l);
     }
-    return { data: { categories: d.categories, sources: d.sources, products: d.products, usageLogs }, skipped, exportedAt: obj.exportedAt || null };
+    const settings = obj.settings && typeof obj.settings === 'object' ? obj.settings : null;
+    return { data: { categories: d.categories, sources: d.sources, products: d.products, usageLogs }, skipped, exportedAt: obj.exportedAt || null, settings };
   }
 
   /** Thay TOÀN BỘ dữ liệu bằng dữ liệu đã kiểm tra (một giao dịch: lỗi giữa chừng thì không đổi gì). */
@@ -398,6 +509,7 @@
     const snapshot = await exportData();
     await db.meta.put({ key: 'preImportBackup', value: snapshot });
     await replaceAll(v.data);
+    if (v.settings) await saveSettings({ ...DEFAULT_SETTINGS, ...v.settings }).catch(() => {});
     return { counts: Object.fromEntries(TABLES.map((t) => [t, v.data[t].length])), skipped: v.skipped };
   }
 
@@ -407,6 +519,7 @@
     if (!snap) throw new Error('Không có bản sao trước khi nhập');
     const v = validateBackup(snap);
     await replaceAll(v.data);
+    if (v.settings) await saveSettings({ ...DEFAULT_SETTINGS, ...v.settings }).catch(() => {});
     await db.meta.delete('preImportBackup');
   }
 
@@ -415,7 +528,8 @@
     requestPersistentStorage, getCounts,
     cleanName, addCategory, addSource, addProduct, updateProduct, deleteProduct,
     markUsed, removeUsage, getUsageStats, getReminders, EMPTY_STATS,
-    snoozeReminder, dismissReminder, dismissStopSuggest, setTracking,
+    snoozeReminder, skipReminder, dismissExpirySuggest, dismissStopSuggest, setTracking,
+    DEFAULT_SETTINGS, getSettings, saveSettings, reminderOf, reminderDueDate, nextReminderDate, expiryState,
     SATISFACTION, setSatisfaction, exportData, markExported, getMeta,
     validateBackup, importBackup, restorePreImport,
   };
