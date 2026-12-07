@@ -160,6 +160,28 @@
     return rows.length;
   }
 
+  /** Bước 10: thêm 2 thông báo thử vào chuông để thử đọc / xoá. */
+  async function createTest() {
+    const AppDB = A();
+    const t = DateUtil.todayYMD();
+    const now = DateUtil.nowISO();
+    const stamp = Date.now();
+    await AppDB.db.notifications.bulkAdd([
+      { id: AppDB.uuid(), key: 'test:' + stamp + ':1', type: 'use', title: 'Thông báo thử 1', body: 'Chạm để mở trang Sản phẩm', link: '#/', date: t, createdAt: now, read: 0 },
+      { id: AppDB.uuid(), key: 'test:' + stamp + ':2', type: 'backup', title: 'Thông báo thử 2', body: 'Chạm để mở trang Sao lưu', link: '#/info', date: t, createdAt: now, read: 0 },
+    ]);
+  }
+
+  /** Nội dung thông báo đẩy hằng ngày: gộp các thông báo chưa đọc (mới nhất trước). */
+  async function dailySummary() {
+    const items = (await list()).filter((n) => !n.read);
+    const icon = Object.fromEntries(TYPES.map((x) => [x.id, x.icon]));
+    if (!items.length) return { count: 0, title: 'Hôm nay không có việc gì cần làm ✅', body: 'Chạm để mở app' };
+    const lines = items.slice(0, 4).map((n) => (n.key.startsWith('exp:') ? '🚫' : icon[n.type] || '🔔') + ' ' + n.title);
+    if (items.length > 4) lines.push('… và ' + (items.length - 4) + ' việc khác');
+    return { count: items.length, title: 'Hôm nay có ' + items.length + ' việc', body: lines.join('\n') };
+  }
+
   function unreadCount() { return A().db.notifications.where('read').equals(0).count(); }
   const ORDER = ['use', 'expiry', 'rate', 'stop', 'monthly', 'backup', 'gmail'];
   async function list() {
@@ -171,5 +193,5 @@
   function remove(id) { return A().db.notifications.delete(id); }
   function removeRead() { return A().db.notifications.where('read').equals(1).delete(); }
 
-  global.Notify = { TYPES, RULES, getPrefs, setPref, generate, unreadCount, list, markRead, markAllRead, remove, removeRead, shortMoney };
+  global.Notify = { TYPES, RULES, getPrefs, setPref, generate, createTest, dailySummary, unreadCount, list, markRead, markAllRead, remove, removeRead, shortMoney };
 })(typeof window !== 'undefined' ? window : globalThis);

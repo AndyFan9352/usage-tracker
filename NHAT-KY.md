@@ -145,6 +145,21 @@
 - Máy đang cài bản cũ sẽ chạy file JS cũ từ cache cho tới khi service worker mới cài xong. Vì vậy phải tăng `CACHE_VERSION` mỗi lần sửa.
 - Sau khi đổi trạng thái đọc/xoá phải cập nhật lại số trên chuông.
 
+## Bước 10: Thông báo ra màn hình khoá + Cài đặt dạng menu
+
+**Đã làm**
+- Cài đặt thành menu: Thông báo (`#/settings/notify`), Nhắc sử dụng (`#/settings/remind`), Danh mục, Sao lưu, Quét Gmail. Mỗi dòng có tóm tắt cài đặt hiện tại. Có thêm nút "Tạo thông báo thử" để thử chuông.
+- `cloudflare/worker.js`: Worker miễn phí. Tự tạo khoá VAPID (lưu trong KV), lưu đăng ký theo sha256(endpoint), cron `0,30 * * * *` gửi `{"type":"daily"}` tới đúng người đúng giờ (theo múi giờ của từng máy), mỗi ngày 1 lần (`lastSent`). Gặp mã 404/410 thì xoá đăng ký. Có `/test` để gửi thử. Dùng chung được cho nhiều app (trường `app`, biến `ALLOWED_ORIGINS`).
+- Nội dung đẩy được mã hoá theo RFC 8291 (aes128gcm) bằng WebCrypto, không cần thư viện. Đã kiểm chứng bằng thư viện `http_ece` (giải mã ra đúng nội dung).
+- `js/push.js`: xin quyền, `pushManager.subscribe`, gửi đăng ký và giờ nhận lên Worker. Có bật/tắt, đổi giờ, gửi thử, và kiểm tra trạng thái (khi trình duyệt đổi đăng ký thì tự cập nhật).
+- `sw.js`: khi nhận push thì chạy `Notify.generate()` và hiện 1 thông báo gộp (`dailySummary`). Ngày không có việc vẫn hiện "không có việc gì". Chạm vào thì mở `#/notifs`. Cập nhật số trên icon app (`setAppBadge`).
+
+**Lỗi dễ gặp, nên tránh**
+- `importScripts` trong service worker phải gọi lúc khởi động (đầu file). Gọi trong sự kiện `push` sẽ lỗi.
+- iPhone: mỗi lần push PHẢI hiện thông báo. Nếu push mà không hiện, sau khoảng 3 lần iPhone tự huỷ đăng ký. Vì vậy luôn `showNotification`, kể cả khi lỗi.
+- iPhone chỉ cho push khi app được mở từ màn hình chính (iOS 16.4+). Xin quyền phải nằm trong sự kiện bấm của người dùng.
+- Headless Chrome không có dịch vụ push. Khi kiểm thử: giả lập `pushManager.subscribe` và gửi push vào service worker bằng CDP `ServiceWorker.deliverPushMessage`.
+
 ## Cấu trúc Parser Gmail Shopee
 - Người gửi `info@mail.shopee.vn`, tiêu đề `Đơn hàng #<mã> đã giao hàng thành công`. Dùng email "đã giao" thay vì "xác nhận đặt hàng" để không lấy đơn bị huỷ.
 - Câu mở đầu: `Đơn hàng #X của bạn đã được giao thành công ngày DD/MM/YYYY.` -> ngày giao.

@@ -15,6 +15,9 @@ js/config.js            Cấu hình (Google Client ID, có thể để trống)
 js/shopee.js            Bộ đọc email Shopee + chia voucher
 js/gmail.js             Đăng nhập Google (redirect) + gọi Gmail API
 js/notify.js            Thông báo trong app (chuông): tạo, lưu, đọc, xoá
+js/push.js              Đăng ký thông báo đẩy với Cloudflare Worker
+cloudflare/worker.js    Code máy chủ đẩy (dán vào Cloudflare)
+HUONG-DAN-CLOUDFLARE.md Hướng dẫn cài Cloudflare từng bước
 vendor/dexie.min.js     Thư viện Dexie 4.4.7 (Apache-2.0), lưu sẵn, không cần CDN
 icons/                  Icon app
 ```
@@ -37,4 +40,4 @@ Mở http://localhost:8000
 - [x] Bước 7: Trang Sản phẩm mới (Tổng quan), tab Usage (lịch tháng), khung Thông tin, nút Xoá hạn
 - [x] Bước 8: Tab Chi tiêu (lịch, cột 6 tháng, tròn theo danh mục), sửa nút Xoá hạn
 - [x] Bước 9: Chuông thông báo trong app (7 loại, bật/tắt trong Cài đặt)
-- [ ] Bước 10: Thông báo đẩy qua Cloudflare Worker
+- [x] Bước 10: Thông báo đẩy qua Cloudflare Worker (xem HUONG-DAN-CLOUDFLARE.md), Cài đặt dạng menu

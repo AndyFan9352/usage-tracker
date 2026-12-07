@@ -8,13 +8,14 @@
  *   #/usage       Lịch dùng theo tháng
  *   #/spend       Chi tiêu: lịch tháng, cột 6 tháng, tròn theo danh mục
  *   #/notifs      Thông báo (chuông)
+ *   #/settings    Cài đặt (menu) › #/settings/notify, #/settings/remind
  *   #/review      Đánh giá tiêu dùng (người dùng tự đánh giá)
  *   #/info        Sao lưu (Export/Import JSON), trạng thái lưu trữ
  */
 (function () {
   'use strict';
 
-  const APP_VERSION = '0.9.0 (Bước 9)';
+  const APP_VERSION = '1.0.0 (Bước 10)';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -500,6 +501,8 @@
       const b = $('#bell-count');
       b.hidden = n === 0;
       b.textContent = n > 99 ? '99+' : String(n);
+      // Số đỏ trên icon app ở màn hình chính (iOS 16.4+).
+      if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
     } catch (e) { /* bỏ qua */ }
   }
 
@@ -1317,15 +1320,33 @@
   async function renderSettings() {
     setTab('settings', 'Cài đặt');
     const A = window.AppDB;
-    const st = await A.getSettings();
-    const persisted = await A.requestPersistentStorage();
-    const prefs = await window.Notify.getPrefs();
-    const notifCard = '<section class="card form" id="notif-prefs"><h2>🔔 Thông báo</h2>' +
-      window.Notify.TYPES.map((t) => '<label class="tg-row"><span>' + t.icon + ' ' + esc(t.label) + '<small>' + esc(t.hint) + '</small></span>' +
-        '<input type="checkbox" class="switch" data-type="' + t.id + '"' + (prefs[t.id] ? ' checked' : '') + '></label>').join('') +
-      '<p class="small muted kv-note">Thông báo được tạo khi bạn mở app và hiện trong chuông 🔔. Bước 10 sẽ thêm thông báo ra màn hình khoá (19–21h).</p></section>';
+    const [st, persisted, prefs, push, cats, srcs, lastExport, lastScan] = await Promise.all([
+      A.getSettings(), A.requestPersistentStorage(), window.Notify.getPrefs(), window.Push.getState(),
+      A.db.categories.count(), A.db.sources.count(), A.getMeta('lastExportDate'), A.getMeta('gmailLastScan'),
+    ]);
+    const onCount = Object.values(prefs).filter(Boolean).length;
+    const row = (href, ic, title, sub) => '<li><a href="' + href + '"><span class="ic">' + ic + '</span><span class="tx"><b>' + title + '</b><small>' + sub + '</small></span><span class="muted">›</span></a></li>';
     view().innerHTML =
-      notifCard +
+      '<section class="card"><ul class="menu2">' +
+        row('#/settings/notify', '🔔', 'Thông báo', (push.enabled ? 'Màn hình khoá ' + push.time : 'Chỉ trong app') + ' · ' + onCount + '/' + window.Notify.TYPES.length + ' loại đang bật') +
+        row('#/settings/remind', '⏰', 'Nhắc sử dụng', 'Mặc định: sau ' + st.reminderStartDays + ' ngày, lặp ' + st.reminderIntervalDays + ' ngày · báo hết hạn trước ' + st.expirySoonDays + ' ngày') +
+      '</ul></section>' +
+      '<section class="card"><h2>Quản lý</h2><ul class="menu2">' +
+        row('#/manage', '📂', 'Danh mục &amp; Nguồn mua', cats + ' danh mục · ' + srcs + ' nguồn') +
+        row('#/info', '💾', 'Sao lưu &amp; khôi phục', lastExport ? 'Lần cuối: ' + DateUtil.formatVN(lastExport) : 'Chưa sao lưu lần nào') +
+        row('#/gmail', '📧', 'Quét Gmail', lastScan ? 'Lần quét cuối: ' + DateUtil.formatVN(lastScan) : 'Chưa quét lần nào') +
+      '</ul></section>' +
+      '<section class="card"><h2>Thông tin</h2><dl class="status">' +
+        '<dt>Lưu trữ lâu dài</dt><dd>' + (persisted === true ? '<span class="badge ok">Đã bật</span>' : '<span class="badge warn">' + (isStandalone() ? 'Chưa được cấp' : 'Hãy cài ra màn hình chính') + '</span>') + '</dd>' +
+        '<dt>Phiên bản</dt><dd>' + APP_VERSION + '</dd></dl></section>';
+  }
+
+  // Cài đặt › Nhắc sử dụng
+  async function renderRemindSettings() {
+    setTab('settings', 'Nhắc sử dụng');
+    const A = window.AppDB;
+    const st = await A.getSettings();
+    view().innerHTML = backLink() +
       '<form id="settings-form" class="card form"><h2>Nhắc sử dụng mặc định</h2>' +
         '<p class="small muted">Áp dụng cho món mới (nhập tay và quét Gmail) và các món chưa cài riêng.</p>' +
         '<div class="row2"><label>Bắt đầu nhắc sau (ngày)<input name="reminderStartDays" type="number" inputmode="numeric" min="1" max="365" value="' + st.reminderStartDays + '"></label>' +
@@ -1333,20 +1354,7 @@
         '<label>Báo "sắp hết hạn" trước (ngày)<input name="expirySoonDays" type="number" inputmode="numeric" min="1" max="365" value="' + st.expirySoonDays + '"></label>' +
         '<label class="check"><input name="applyAll" type="checkbox"> Áp dụng mặc định mới cho tất cả món đang có</label>' +
         '<div class="actions"><button class="btn primary">Lưu cài đặt</button></div>' +
-      '</form>' +
-      '<section class="card"><h2>Quản lý</h2><ul class="menu">' +
-        '<li><a href="#/manage"><span>📂 Danh mục &amp; Nguồn mua</span><span class="muted">›</span></a></li>' +
-        '<li><a href="#/info"><span>💾 Sao lưu &amp; khôi phục</span><span class="muted">›</span></a></li>' +
-        '<li><a href="#/gmail"><span>📧 Quét Gmail (Google Client ID)</span><span class="muted">›</span></a></li>' +
-      '</ul></section>' +
-      '<section class="card"><h2>Thông tin</h2><dl class="status">' +
-        '<dt>Lưu trữ lâu dài</dt><dd>' + (persisted === true ? '<span class="badge ok">Đã bật</span>' : '<span class="badge warn">' + (isStandalone() ? 'Chưa được cấp' : 'Hãy cài ra màn hình chính') + '</span>') + '</dd>' +
-        '<dt>Phiên bản</dt><dd>' + APP_VERSION + '</dd></dl></section>';
-
-    view().querySelectorAll('#notif-prefs [data-type]').forEach((c) => c.addEventListener('change', async () => {
-      await window.Notify.setPref(c.dataset.type, c.checked);
-      toast((c.checked ? 'Đã bật: ' : 'Đã tắt: ') + window.Notify.TYPES.find((t) => t.id === c.dataset.type).label);
-    }));
+      '</form>';
     $('#settings-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = e.target.elements;
@@ -1358,8 +1366,86 @@
           expirySoonDays: f.expirySoonDays.value,
         }, f.applyAll.checked);
         toast('Đã lưu cài đặt');
-        renderSettings();
+        location.hash = '#/settings';
       } catch (err) { toast(err.message); }
+    });
+  }
+
+  // Cài đặt › Thông báo (trong app + màn hình khoá)
+  const PUSH_STATUS = {
+    active: ['ok', 'Đang hoạt động', 'iPhone này đã đăng ký'],
+    off: ['', 'Đang tắt', 'Bật công tắc để nhận thông báo hằng ngày'],
+    lost: ['warn', 'Cần bật lại', 'iPhone đã huỷ đăng ký. Tắt rồi bật lại công tắc.'],
+    blocked: ['err', 'Bị chặn', 'Vào Cài đặt iPhone › Thông báo › Usage để cho phép'],
+    unsupported: ['warn', 'Chưa hỗ trợ', 'Cần iOS 16.4+ và mở app từ màn hình chính'],
+  };
+
+  async function renderNotifySettings() {
+    setTab('settings', 'Thông báo');
+    const P = window.Push;
+    const [prefs, push, status] = await Promise.all([window.Notify.getPrefs(), P.getState(), P.status()]);
+    const [cls, label, hint] = PUSH_STATUS[status];
+    view().innerHTML = backLink() +
+      '<section class="card form" id="push-card"><h2>📲 Thông báo ra màn hình khoá</h2>' +
+        '<label class="tg-row"><span>Bật thông báo đẩy<small>Mỗi ngày 1 thông báo tổng hợp</small></span>' +
+          '<input type="checkbox" class="switch" id="push-on"' + (push.enabled ? ' checked' : '') + (status === 'unsupported' ? ' disabled' : '') + '></label>' +
+        '<label class="tg-row"><span>Giờ nhận<small>Trong khung 19:00 – 21:00</small></span>' +
+          '<select id="push-time" class="time-sel">' + P.TIMES.map((t) => '<option' + (t === push.time ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
+        '<div class="tg-row"><span>Trạng thái<small>' + hint + '</small></span><span class="badge ' + cls + '">' + label + '</span></div>' +
+        '<div class="two-btn"><button class="btn" id="push-test"' + (status === 'active' ? '' : ' disabled') + '>📲 Gửi thử ngay</button>' +
+          '<button class="btn" id="notif-test">🔔 Tạo thông báo thử</button></div>' +
+        '<p class="small muted kv-note">"Gửi thử" kiểm tra thông báo ra màn hình khoá (khoá máy để xem). "Tạo thử" thêm 2 thông báo vào chuông để bạn thử đọc / xoá.</p>' +
+      '</section>' +
+      '<section class="card form" id="notif-prefs"><h2>Loại thông báo</h2>' +
+        window.Notify.TYPES.map((t) => '<label class="tg-row"><span>' + t.icon + ' ' + esc(t.label) + '<small>' + esc(t.hint) + '</small></span>' +
+          '<input type="checkbox" class="switch" data-type="' + t.id + '"' + (prefs[t.id] ? ' checked' : '') + '></label>').join('') +
+      '</section>' +
+      '<form class="card form" id="worker-form"><h2>Máy chủ đẩy (Cloudflare)</h2>' +
+        '<p class="small muted">Chỉ cài 1 lần, theo file HUONG-DAN-CLOUDFLARE.md.</p>' +
+        '<label>Địa chỉ Worker<input name="url" type="url" inputmode="url" autocomplete="off" placeholder="https://usage-push.ten-ban.workers.dev" value="' + esc(push.workerUrl) + '"></label>' +
+        '<div class="actions"><button class="btn primary">Lưu &amp; kiểm tra</button></div>' +
+      '</form>';
+
+    const busy = (el, on) => { el.disabled = on; };
+    $('#push-on').addEventListener('change', async (e) => {
+      const el = e.target;
+      busy(el, true);
+      try {
+        if (el.checked) { await P.enable($('#push-time').value); toast('Đã bật thông báo lúc ' + $('#push-time').value + ' mỗi ngày'); }
+        else { await P.disable(); toast('Đã tắt thông báo đẩy'); }
+      } catch (err) { el.checked = !el.checked; toast(err.message); }
+      renderNotifySettings();
+    });
+    $('#push-time').addEventListener('change', async (e) => {
+      try { await P.setTime(e.target.value); toast('Giờ nhận: ' + e.target.value); } catch (err) { toast(err.message); }
+      renderNotifySettings();
+    });
+    $('#push-test').addEventListener('click', async (e) => {
+      busy(e.target, true);
+      try { await P.sendTest(); toast('Đã gửi. Khoá máy để xem thông báo.'); } catch (err) { toast(err.message); }
+      busy(e.target, false);
+    });
+    $('#notif-test').addEventListener('click', async () => {
+      await window.Notify.createTest();
+      await refreshBell();
+      toast('Đã thêm 2 thông báo thử. Bấm 🔔 để xem.');
+    });
+    view().querySelectorAll('#notif-prefs [data-type]').forEach((c) => c.addEventListener('change', async () => {
+      await window.Notify.setPref(c.dataset.type, c.checked);
+      toast((c.checked ? 'Đã bật: ' : 'Đã tắt: ') + window.Notify.TYPES.find((t) => t.id === c.dataset.type).label);
+    }));
+    $('#worker-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      busy(btn, true);
+      try {
+        const url = await P.checkWorker(e.target.elements.url.value);
+        const changed = url !== push.workerUrl;
+        await P.saveState({ workerUrl: url });
+        if (changed && push.enabled) await P.enable(push.time);
+        toast('Worker hoạt động tốt ✓');
+        renderNotifySettings();
+      } catch (err) { toast(err.message); busy(btn, false); }
     });
   }
 
@@ -1381,6 +1467,8 @@
       if (h === '#/info') return await renderInfo();
       if (h === '#/review') return await renderReview();
       if (h === '#/settings') return await renderSettings();
+      if (h === '#/settings/notify') return await renderNotifySettings();
+      if (h === '#/settings/remind') return await renderRemindSettings();
       if (h === '#/usage') return await renderUsage();
       if (h === '#/spend') return await renderSpend();
       if (h === '#/notifs') return await renderNotifs();
@@ -1407,6 +1495,12 @@
     window.addEventListener('hashchange', route);
     await generateNotifs(true);
     route();
+    // Chạm thông báo đẩy khi app đang mở: service worker nhờ chuyển trang.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'open') location.href = e.data.url;
+      });
+    }
     // Mở lại app (từ nền) thì kiểm tra thông báo mới, rồi vẽ lại trang đang xem nếu có thông báo mới.
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState !== 'visible') return;

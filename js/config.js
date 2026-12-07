@@ -2,4 +2,6 @@
  * Client ID KHÔNG phải mật khẩu, để công khai được. */
 window.APP_CONFIG = {
   GOOGLE_CLIENT_ID: '',
+  // Bước 10: địa chỉ Cloudflare Worker gửi thông báo đẩy (có thể để trống và dán trong Cài đặt › Thông báo).
+  PUSH_WORKER_URL: '',
 };

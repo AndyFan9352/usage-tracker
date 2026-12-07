@@ -392,3 +392,22 @@ code { font-size: 12px; word-break: break-all; background: rgba(127,127,127,.12)
 #notif-prefs h2 + .tg-row { border-top: 0; }
 .tg-row small { display: block; color: var(--muted); font-size: 12px; }
 .tg-row .switch { flex: none; }
+
+/* ---------- Bước 10: Cài đặt dạng menu, thông báo đẩy ---------- */
+.menu2 { list-style: none; margin: 0; padding: 0; }
+.menu2 li { border-top: 1px solid rgba(127,127,127,.12); }
+.menu2 li:first-child { border-top: 0; }
+.menu2 a { display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; }
+.menu2 .ic { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.menu2 .tx { flex: 1; min-width: 0; }
+.menu2 .tx b { display: block; font-weight: 600; }
+.menu2 .tx small { color: var(--muted); font-size: 12.5px; }
+#push-card h2 + .tg-row { border-top: 0; }
+.form select.time-sel { width: auto; flex: none; margin: 0; padding: 8px 12px; font-size: 16px; }
+.two-btn { display: flex; gap: 8px; margin-top: 10px; }
+.two-btn .btn { flex: 1; font-size: 14px; padding: 10px 6px; }
+.two-btn .btn:disabled { opacity: .45; }
+.badge:not(.ok):not(.warn):not(.err) { background: rgba(127,127,127,.15); color: var(--muted); }
+.tg-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(127,127,127,.12); font-size: 15px; }
+.tg-row .badge { flex: none; }
+.two-btn { margin: 10px 0 8px; }
