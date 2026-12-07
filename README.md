@@ -14,6 +14,7 @@ js/app.js               Logic màn hình
 js/config.js            Cấu hình (Google Client ID, có thể để trống)
 js/shopee.js            Bộ đọc email Shopee + chia voucher
 js/gmail.js             Đăng nhập Google (redirect) + gọi Gmail API
+js/notify.js            Thông báo trong app (chuông): tạo, lưu, đọc, xoá
 vendor/dexie.min.js     Thư viện Dexie 4.4.7 (Apache-2.0), lưu sẵn, không cần CDN
 icons/                  Icon app
 ```
