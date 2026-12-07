@@ -1,6 +1,6 @@
 /* Service Worker: lưu khung app để mở được khi không có mạng.
  * MỖI LẦN cập nhật code, tăng CACHE_VERSION để iPhone tải bản mới. */
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v11';
 const CACHE_NAME = 'usage-tracker-' + CACHE_VERSION;
 const APP_SHELL = [
   './',
@@ -11,6 +11,7 @@ const APP_SHELL = [
   './js/config.js',
   './js/shopee.js',
   './js/gmail.js',
+  './js/notify.js',
   './js/app.js',
   './vendor/dexie.min.js',
   './manifest.webmanifest',

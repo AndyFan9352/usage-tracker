@@ -67,6 +67,11 @@
     usageLogs: 'id, productId, usedDate, &[productId+usedDate]',
     meta: 'key',
   });
+  // Phiên bản 2 (Bước 9): thêm bảng thông báo trong app. Không đổi các bảng cũ.
+  // notifications { id, key (duy nhất, chống tạo trùng), type, title, body, link, date (YYYY-MM-DD), createdAt (ISO), read: 0|1 }
+  db.version(2).stores({
+    notifications: 'id, &key, type, date, createdAt, read',
+  });
 
   function buildDefaultCategories() {
     const now = DateUtil.nowISO();

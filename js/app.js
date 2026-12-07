@@ -7,13 +7,14 @@
  *   #/gmail       Quét Gmail đơn Shopee + màn Review
  *   #/usage       Lịch dùng theo tháng
  *   #/spend       Chi tiêu: lịch tháng, cột 6 tháng, tròn theo danh mục
+ *   #/notifs      Thông báo (chuông)
  *   #/review      Đánh giá tiêu dùng (người dùng tự đánh giá)
  *   #/info        Sao lưu (Export/Import JSON), trạng thái lưu trữ
  */
 (function () {
   'use strict';
 
-  const APP_VERSION = '0.8.0 (Bước 8)';
+  const APP_VERSION = '0.9.0 (Bước 9)';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -488,6 +489,77 @@
       const id = b.closest('[data-cat]').dataset.cat;
       sessionStorage.setItem('spendCat', openCat === id ? '' : id);
       keepScroll(renderSpend);
+    }));
+  }
+
+
+  // ---------------- Thông báo (chuông) ----------------
+  async function refreshBell() {
+    try {
+      const n = await window.Notify.unreadCount();
+      const b = $('#bell-count');
+      b.hidden = n === 0;
+      b.textContent = n > 99 ? '99+' : String(n);
+    } catch (e) { /* bỏ qua */ }
+  }
+
+  let lastGenerate = '';
+  async function generateNotifs(force) {
+    const key = DateUtil.todayYMD() + ':' + Math.floor(Date.now() / 600000); // tối đa 10 phút/lần
+    if (!force && key === lastGenerate) return;
+    lastGenerate = key;
+    try { await window.Notify.generate(); } catch (e) { console.warn('Tạo thông báo lỗi', e); }
+    await refreshBell();
+  }
+
+  function timeLabel(n, today) {
+    const d = new Date(n.createdAt);
+    const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    return n.date === today ? hm : DateUtil.formatVN(n.date).slice(0, 5) + ' ' + hm;
+  }
+
+  async function renderNotifs() {
+    setTab('', 'Thông báo');
+    const N = window.Notify;
+    const today = DateUtil.todayYMD();
+    const yesterday = DateUtil.addDaysYMD(today, -1);
+    const list = await N.list();
+    const icon = Object.fromEntries(N.TYPES.map((t) => [t.id, t.icon]));
+    const groups = [['Hôm nay', list.filter((n) => n.date >= today)], ['Hôm qua', list.filter((n) => n.date === yesterday)],
+      ['Trước đó', list.filter((n) => n.date < yesterday)]];
+    const hasRead = list.some((n) => n.read);
+    const hasUnread = list.some((n) => !n.read);
+    view().innerHTML = '<a class="back-link" href="#/" id="n-back">‹ Quay lại</a>' +
+      (list.length
+        ? '<div class="ntop"><button class="btn" id="n-readall"' + (hasUnread ? '' : ' disabled') + '>✓ Đọc tất cả</button>' +
+            '<button class="btn" id="n-delread"' + (hasRead ? '' : ' disabled') + '>🗑 Xoá đã đọc</button></div>' +
+          groups.filter((g) => g[1].length).map(([label, items]) => '<div class="ngroup">' + label + '</div><ul class="nlist">' +
+            items.map((n) => '<li class="' + (n.read ? '' : 'unread') + '" data-id="' + esc(n.id) + '" data-link="' + esc(n.link || '#/') + '">' +
+              '<span class="ic">' + (n.key.startsWith('exp:') ? '🚫' : icon[n.type] || '🔔') + '</span><div class="bd2"><div class="t">' + esc(n.title) + '</div>' +
+              '<div class="s">' + esc(n.body) + '</div><div class="tm">' + timeLabel(n, today) + '</div></div>' +
+              '<button class="x" aria-label="Xoá thông báo">×</button></li>').join('') + '</ul>').join('') +
+          '<p class="small muted n-foot">Chạm thông báo để mở đúng màn hình và đánh dấu đã đọc. Bấm × để xoá. Tự xoá sau ' + N.RULES.KEEP_DAYS + ' ngày.</p>'
+        : '<div class="card empty"><p>Chưa có thông báo nào.</p><p class="small muted">Bật/tắt từng loại trong Cài đặt › Thông báo.</p></div>');
+    refreshBell();
+
+    $('#n-back').addEventListener('click', (e) => {
+      if (history.length > 1) { e.preventDefault(); history.back(); }
+    });
+    if (!list.length) return;
+    $('#n-readall').addEventListener('click', async () => { await N.markAllRead(); toast('Đã đánh dấu đọc tất cả'); renderNotifs(); });
+    $('#n-delread').addEventListener('click', async () => {
+      if (!confirm('Xoá tất cả thông báo đã đọc?')) return;
+      await N.removeRead(); toast('Đã xoá thông báo đã đọc'); renderNotifs();
+    });
+    view().querySelectorAll('.nlist li').forEach((li) => li.addEventListener('click', async (e) => {
+      const id = li.dataset.id;
+      if (e.target.closest('.x')) {
+        await N.remove(id);
+        const y = window.scrollY; await renderNotifs(); window.scrollTo(0, y);
+        return;
+      }
+      await N.markRead(id);
+      location.hash = li.dataset.link;
     }));
   }
 
@@ -1247,7 +1319,13 @@
     const A = window.AppDB;
     const st = await A.getSettings();
     const persisted = await A.requestPersistentStorage();
+    const prefs = await window.Notify.getPrefs();
+    const notifCard = '<section class="card form" id="notif-prefs"><h2>🔔 Thông báo</h2>' +
+      window.Notify.TYPES.map((t) => '<label class="tg-row"><span>' + t.icon + ' ' + esc(t.label) + '<small>' + esc(t.hint) + '</small></span>' +
+        '<input type="checkbox" class="switch" data-type="' + t.id + '"' + (prefs[t.id] ? ' checked' : '') + '></label>').join('') +
+      '<p class="small muted kv-note">Thông báo được tạo khi bạn mở app và hiện trong chuông 🔔. Bước 10 sẽ thêm thông báo ra màn hình khoá (19–21h).</p></section>';
     view().innerHTML =
+      notifCard +
       '<form id="settings-form" class="card form"><h2>Nhắc sử dụng mặc định</h2>' +
         '<p class="small muted">Áp dụng cho món mới (nhập tay và quét Gmail) và các món chưa cài riêng.</p>' +
         '<div class="row2"><label>Bắt đầu nhắc sau (ngày)<input name="reminderStartDays" type="number" inputmode="numeric" min="1" max="365" value="' + st.reminderStartDays + '"></label>' +
@@ -1260,12 +1338,15 @@
         '<li><a href="#/manage"><span>📂 Danh mục &amp; Nguồn mua</span><span class="muted">›</span></a></li>' +
         '<li><a href="#/info"><span>💾 Sao lưu &amp; khôi phục</span><span class="muted">›</span></a></li>' +
         '<li><a href="#/gmail"><span>📧 Quét Gmail (Google Client ID)</span><span class="muted">›</span></a></li>' +
-        '<li><span class="muted">🔔 Thông báo</span><span class="muted small">sắp có</span></li>' +
       '</ul></section>' +
       '<section class="card"><h2>Thông tin</h2><dl class="status">' +
         '<dt>Lưu trữ lâu dài</dt><dd>' + (persisted === true ? '<span class="badge ok">Đã bật</span>' : '<span class="badge warn">' + (isStandalone() ? 'Chưa được cấp' : 'Hãy cài ra màn hình chính') + '</span>') + '</dd>' +
         '<dt>Phiên bản</dt><dd>' + APP_VERSION + '</dd></dl></section>';
 
+    view().querySelectorAll('#notif-prefs [data-type]').forEach((c) => c.addEventListener('change', async () => {
+      await window.Notify.setPref(c.dataset.type, c.checked);
+      toast((c.checked ? 'Đã bật: ' : 'Đã tắt: ') + window.Notify.TYPES.find((t) => t.id === c.dataset.type).label);
+    }));
     $('#settings-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = e.target.elements;
@@ -1302,12 +1383,15 @@
       if (h === '#/settings') return await renderSettings();
       if (h === '#/usage') return await renderUsage();
       if (h === '#/spend') return await renderSpend();
+      if (h === '#/notifs') return await renderNotifs();
       if (h === '#/suggest') return await renderSuggest();
       if (h === '#/gmail') return await renderGmail();
       return await renderList();
     } catch (err) {
       console.error(err);
       view().innerHTML = '<div class="card"><p class="error">Lỗi: ' + esc(err.message) + '</p></div>';
+    } finally {
+      refreshBell();
     }
   }
 
@@ -1321,7 +1405,14 @@
     }
     window.AppDB.requestPersistentStorage();
     window.addEventListener('hashchange', route);
+    await generateNotifs(true);
     route();
+    // Mở lại app (từ nền) thì kiểm tra thông báo mới, rồi vẽ lại trang đang xem nếu có thông báo mới.
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState !== 'visible') return;
+      $('#today').textContent = DateUtil.formatVN(DateUtil.todayYMD());
+      await generateNotifs(false);
+    });
   }
 
   if ('serviceWorker' in navigator) {

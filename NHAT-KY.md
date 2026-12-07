@@ -124,6 +124,27 @@
 - Ô tháng có 0đ vẫn phải có cột rất thấp và nhãn "0", để không ai tưởng là thiếu dữ liệu.
 - Lát gộp không đặt tên "Danh mục khác", vì sẽ dễ nhầm với danh mục mặc định "Khác".
 
+## Bước 9: Chuông thông báo trong app
+
+**Đã làm**
+- File mới `js/notify.js`, không dùng DOM, để Bước 10 dùng lại trong service worker. `Notify.generate(today)` tạo các thông báo còn thiếu. App gọi hàm này khi mở và khi quay lại từ nền (tối đa 10 phút/lần).
+- Bảng mới `notifications` (Dexie `db.version(2)`, các bảng cũ giữ nguyên). Mỗi thông báo có `key` duy nhất. Mọi key đã tạo được nhớ ở meta `notifyDone`, nên người dùng xoá rồi thì không bị tạo lại. Thông báo quá 30 ngày tự xoá.
+- Các loại thông báo:
+  - Nhắc dùng: gộp 1 thông báo mỗi ngày.
+  - Sắp hết hạn / đã hết hạn: 1 lần cho mỗi hạn.
+  - Tổng kết tháng trước: tạo ở lần mở app đầu tiên trong tháng.
+  - Sao lưu: khi quá 30 ngày chưa sao lưu, nhắc lại mỗi 7 ngày.
+  - Quét Gmail: khi quá 7 ngày chưa quét và đã có Client ID, nhắc lại mỗi 7 ngày.
+  - Đánh giá món: món từ 14 ngày, đã dùng từ 3 lần, chưa đánh giá; chỉ nhắc 1 lần.
+  - Gợi ý ngừng theo dõi: 1 lần.
+- Chuông 🔔 ở header trên mọi trang, kèm số chưa đọc. Trang `#/notifs` chia nhóm Hôm nay / Hôm qua / Trước đó, có nút Đọc tất cả, Xoá đã đọc, × từng cái. Chạm thông báo để mở đúng màn hình và đánh dấu đã đọc.
+- Cài đặt: công tắc bật/tắt từng loại (meta `notifyPrefs`). Thông báo không nằm trong file sao lưu.
+
+**Lỗi dễ gặp, nên tránh**
+- Khi đổi cấu trúc DB thì thêm `db.version(2)`, KHÔNG sửa `version(1)`. Dữ liệu cũ được giữ nguyên.
+- Máy đang cài bản cũ sẽ chạy file JS cũ từ cache cho tới khi service worker mới cài xong. Vì vậy phải tăng `CACHE_VERSION` mỗi lần sửa.
+- Sau khi đổi trạng thái đọc/xoá phải cập nhật lại số trên chuông.
+
 ## Cấu trúc Parser Gmail Shopee
 - Người gửi `info@mail.shopee.vn`, tiêu đề `Đơn hàng #<mã> đã giao hàng thành công`. Dùng email "đã giao" thay vì "xác nhận đặt hàng" để không lấy đơn bị huỷ.
 - Câu mở đầu: `Đơn hàng #X của bạn đã được giao thành công ngày DD/MM/YYYY.` -> ngày giao.
