@@ -5,13 +5,15 @@
  *   #/edit/<id>   Sửa / xoá sản phẩm
  *   #/manage      Danh mục & Nguồn
  *   #/gmail       Quét Gmail đơn Shopee + màn Review
+ *   #/usage       Lịch dùng theo tháng
+ *   #/spend       Chi tiêu: lịch tháng, cột 6 tháng, tròn theo danh mục
  *   #/review      Đánh giá tiêu dùng (người dùng tự đánh giá)
  *   #/info        Sao lưu (Export/Import JSON), trạng thái lưu trữ
  */
 (function () {
   'use strict';
 
-  const APP_VERSION = '0.7.0 (Bước 7)';
+  const APP_VERSION = '0.8.0 (Bước 8)';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -318,6 +320,177 @@
     }));
   }
 
+  // ---------------- Chi tiêu ----------------
+  // Chỉ tính món trong app có giá; ngày chi = addedAt; gồm cả món đã ngừng theo dõi.
+  const PIE_COLORS = ['#ee4d2d', '#2a7de1', '#2e9d5b', '#f2a516', '#8e5bd6', '#9aa0a6'];
+
+  /** 350000 -> "350k", 1250000 -> "1,3tr" */
+  function shortMoney(n) {
+    if (n >= 1e6) return (Math.round(n / 1e5) / 10).toString().replace('.', ',') + 'tr';
+    if (n >= 1000) return Math.round(n / 1000) + 'k';
+    return n + 'đ';
+  }
+  const monthKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const shiftMonth = (key, delta) => { const [y, m] = key.split('-').map(Number); return monthKey(new Date(y, m - 1 + delta, 1)); };
+  const monthLabel = (key) => { const [y, m] = key.split('-').map(Number); return 'Tháng ' + m + '/' + y; };
+
+  async function renderSpend() {
+    setTab('spend', 'Chi tiêu');
+    const A = window.AppDB;
+    const today = DateUtil.todayYMD();
+    const curMonth = today.slice(0, 7);
+    const month = sessionStorage.getItem('spendMonth') || curMonth;
+    const selected = sessionStorage.getItem('spendDay') || (month === curMonth ? today : month + '-01');
+    const barMonth = sessionStorage.getItem('spendBar') || curMonth;
+    const openCat = sessionStorage.getItem('spendCat') || '';
+    const { catMap, srcMap } = await loadLookups();
+    const all = await A.db.products.toArray();
+    const priced = all.filter((p) => typeof p.price === 'number');
+    const catName = (id) => (catMap.get(id) || {}).name || 'Không rõ';
+    const sum = (arr) => arr.reduce((t, p) => t + p.price, 0);
+    const inMonth = (key) => priced.filter((p) => p.addedAt.slice(0, 7) === key);
+
+    // --- Tháng đang xem ---
+    const [y, m] = month.split('-').map(Number);
+    const monthItems = inMonth(month);
+    const total = sum(monthItems);
+    const prevTotal = sum(inMonth(shiftMonth(month, -1)));
+    const boughtCount = all.filter((p) => p.addedAt.slice(0, 7) === month).length;
+    let cmp = '<span class="num muted">–</span>';
+    if (prevTotal > 0) {
+      const pct = Math.round((total - prevTotal) / prevTotal * 100);
+      cmp = pct === 0 ? '<span class="num">0%</span>'
+        : '<span class="num ' + (pct > 0 ? 'up' : 'down') + '">' + (pct > 0 ? '▲ ' : '▼ ') + Math.abs(pct) + '%</span>';
+    }
+    const prevM = Number(shiftMonth(month, -1).slice(5));
+
+    const byDay = new Map();
+    for (const p of monthItems) {
+      if (!byDay.has(p.addedAt)) byDay.set(p.addedAt, []);
+      byDay.get(p.addedAt).push(p);
+    }
+    const nDays = MONTH_DAYS(y, m);
+    const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<span class="sc blank"></span>';
+    for (let d = 1; d <= nDays; d++) {
+      const ymd = month + '-' + String(d).padStart(2, '0');
+      const amt = sum(byDay.get(ymd) || []);
+      const future = ymd > today;
+      cells += '<button class="sc' + (future ? ' fut' : '') + (amt >= 1e6 ? ' big' : amt > 0 ? ' has' : '') + (ymd === today ? ' today' : '') + (ymd === selected ? ' sel' : '') +
+        '" data-day="' + ymd + '"' + (future ? ' disabled' : '') + '>' + d + (amt > 0 ? '<i>' + shortMoney(amt) + '</i>' : '') + '</button>';
+    }
+
+    const buyList = (items) => '<ul class="buy">' + items.slice().sort((a, b) => b.price - a.price).map((p) =>
+      '<li><a class="nm" href="#/p/' + esc(p.id) + '">' + esc(p.name) + '<small>' + esc(catName(p.categoryId)) + ' · ' + esc((srcMap.get(p.sourceId) || {}).name || '') +
+        (p.status === 'stopped' ? ' · đã ngừng' : '') + '</small></a><span class="pr">' + formatPrice(p.price) + '</span></li>').join('') + '</ul>';
+
+    const dayItems = byDay.get(selected) || [];
+    const [sy, sm, sd] = selected.split('-').map(Number);
+    const dayCard = selected.slice(0, 7) === month
+      ? '<section class="card"><h2>' + WEEKDAY[new Date(sy, sm - 1, sd).getDay()] + ', ' + DateUtil.formatVN(selected) + ' · ' + dayItems.length + ' món</h2>' +
+        (dayItems.length ? buyList(dayItems) + '<div class="tot"><span>Tổng ngày</span><span>' + formatPrice(sum(dayItems)) + '</span></div>' +
+          '<p class="small muted kv-note">Chạm tên món để mở Chi tiết.</p>'
+          : '<p class="small muted">Không mua món nào.</p>') + '</section>'
+      : '';
+
+    // --- 6 tháng gần nhất ---
+    const months = [];
+    for (let i = 5; i >= 0; i--) months.push(shiftMonth(curMonth, -i));
+    const totals = months.map((k) => sum(inMonth(k)));
+    const max = Math.max(...totals, 1);
+    const sel6 = months.includes(barMonth) ? barMonth : curMonth;
+    const bars = months.map((k, i) =>
+      '<button class="bar' + (k === sel6 ? ' on' : '') + '" data-bar="' + k + '"><span>' + (totals[i] ? shortMoney(totals[i]) : '0') + '</span>' +
+        '<div style="height:' + Math.max(totals[i] / max * 85, totals[i] ? 2 : 0.5).toFixed(1) + '%"></div></button>').join('');
+    const barLbl = months.map((k) => '<span class="' + (k === sel6 ? 'on' : '') + '">T' + Number(k.slice(5)) + '</span>').join('');
+    const total6 = totals.reduce((a, b) => a + b, 0);
+
+    const groupByCat = (items) => {
+      const g = new Map();
+      for (const p of items) {
+        if (!g.has(p.categoryId)) g.set(p.categoryId, []);
+        g.get(p.categoryId).push(p);
+      }
+      return [...g.entries()].map(([id, list]) => ({ id, name: catName(id), list, total: sum(list) }))
+        .sort((a, b) => b.total - a.total);
+    };
+
+    const barItems = inMonth(sel6);
+    const barTotal = sum(barItems);
+    const groups = groupByCat(barItems);
+    const gMax = groups.length ? groups[0].total : 1;
+    const breakdown = '<section class="card" id="sec-bar"><h2>' + monthLabel(sel6) + ' · ' + formatPrice(barTotal) + '</h2>' +
+      (groups.length
+        ? '<ul class="hb">' + groups.map((g, i) =>
+          '<li data-cat="' + esc(g.id) + '"><button class="hb-row"><span class="row"><span>' + esc(g.name) + ' <span class="muted small">(' + g.list.length + ')</span></span><strong>' +
+            shortMoney(g.total) + ' · ' + Math.round(g.total / barTotal * 100) + '%</strong></span>' +
+            '<span class="track"><span class="fill" style="width:' + (g.total / gMax * 100).toFixed(1) + '%;background:' + PIE_COLORS[Math.min(i, PIE_COLORS.length - 1)] + '"></span></span></button>' +
+            (openCat === g.id ? buyList(g.list) : '') + '</li>').join('') + '</ul>' +
+          '<p class="small muted kv-note">Chạm danh mục để xem các món đã mua.</p>'
+        : '<p class="small muted">Tháng này chưa có chi tiêu.</p>') + '</section>';
+
+    // --- Biểu đồ tròn 6 tháng ---
+    const items6 = priced.filter((p) => p.addedAt.slice(0, 7) >= months[0] && p.addedAt.slice(0, 7) <= curMonth);
+    let slices = groupByCat(items6).map((g) => ({ name: g.name, total: g.total }));
+    if (slices.length > 6) {
+      const rest = slices.slice(5);
+      slices = slices.slice(0, 5).concat([{ name: 'Các mục còn lại', total: rest.reduce((t, s) => t + s.total, 0) }]);
+    }
+    let acc = 0;
+    const stops = slices.map((s, i) => {
+      const from = acc; acc += s.total / total6 * 100;
+      return PIE_COLORS[i] + ' ' + from.toFixed(2) + '% ' + acc.toFixed(2) + '%';
+    });
+    const noPrice = all.filter((p) => typeof p.price !== 'number' && p.addedAt.slice(0, 7) >= months[0]).length;
+    const pie = '<section class="card"><h2>Theo danh mục (6 tháng)</h2>' +
+      (total6
+        ? '<div class="pie-wrap"><div class="donut" style="background:conic-gradient(' + stops.join(',') + ')"><b>' + shortMoney(total6) + '<small>6 tháng</small></b></div>' +
+          '<ul class="lg">' + slices.map((s, i) => '<li><span><i style="background:' + PIE_COLORS[i] + '"></i>' + esc(s.name) + '</span><strong>' +
+            Math.round(s.total / total6 * 100) + '%</strong></li>').join('') + '</ul></div>'
+        : '<p class="small muted">Chưa có chi tiêu trong 6 tháng gần nhất.</p>') +
+      '<p class="small muted kv-note">Gồm cả món đã ngừng theo dõi.' + (noPrice ? ' ' + noPrice + ' món chưa nhập giá nên không được tính.' : '') + '</p></section>';
+
+    view().innerHTML =
+      '<section class="card"><div class="mhead"><button id="m-prev" aria-label="Tháng trước">‹</button><strong>' + monthLabel(month) + '</strong>' +
+        '<button id="m-next" aria-label="Tháng sau"' + (month >= curMonth ? ' disabled' : '') + '>›</button></div>' +
+        '<div class="sp-tiles"><div><span class="num">' + shortMoney(total) + '</span><span class="lbl">Tổng tháng</span></div>' +
+        '<div><span class="num">' + boughtCount + '</span><span class="lbl">Món mua</span></div>' +
+        '<div>' + cmp + '<span class="lbl">so tháng ' + prevM + '</span></div></div></section>' +
+      '<section class="card"><div class="cal-head"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>' +
+        '<div class="scal">' + cells + '</div>' +
+        '<div class="legend"><span><i class="lg-has"></i>có chi tiêu</span><span><i class="lg-big"></i>từ 1 triệu</span><span><i class="lg-today"></i>hôm nay</span></div></section>' +
+      dayCard +
+      '<section class="card"><h2>6 tháng gần nhất</h2><p class="small muted chart-hint">Chạm vào cột để xem chi tiết tháng đó.</p>' +
+        '<div class="bars">' + bars + '</div><div class="bar-lbl">' + barLbl + '</div>' +
+        '<p class="small muted kv-note">Tổng 6 tháng: <strong>' + shortMoney(total6) + '</strong> · TB <strong>' + shortMoney(Math.round(total6 / 6)) + '/tháng</strong></p></section>' +
+      breakdown + pie;
+
+    const keepScroll = (fn) => { const yPos = window.scrollY; fn().then(() => window.scrollTo(0, yPos)); };
+    const go = (delta) => {
+      const nm = shiftMonth(month, delta);
+      sessionStorage.setItem('spendMonth', nm);
+      sessionStorage.setItem('spendDay', nm === curMonth ? today : nm + '-01');
+      renderSpend();
+    };
+    $('#m-prev').addEventListener('click', () => go(-1));
+    $('#m-next').addEventListener('click', () => go(1));
+    view().querySelectorAll('[data-day]').forEach((c) => c.addEventListener('click', () => {
+      sessionStorage.setItem('spendDay', c.dataset.day);
+      keepScroll(renderSpend);
+    }));
+    view().querySelectorAll('[data-bar]').forEach((b) => b.addEventListener('click', () => {
+      sessionStorage.setItem('spendBar', b.dataset.bar);
+      sessionStorage.setItem('spendCat', '');
+      keepScroll(renderSpend);
+    }));
+    view().querySelectorAll('.hb-row').forEach((b) => b.addEventListener('click', () => {
+      const id = b.closest('[data-cat]').dataset.cat;
+      sessionStorage.setItem('spendCat', openCat === id ? '' : id);
+      keepScroll(renderSpend);
+    }));
+  }
+
   // ---------------- Chi tiết sản phẩm + lịch dùng ----------------
   async function renderDetail(id) {
     const A = window.AppDB;
@@ -488,7 +661,7 @@
         '<p class="small muted">Mốc này dùng để tính chi tiêu và ngày bắt đầu nhắc. Món mua từ trước thì chọn ngày nhận hàng.</p>' +
         '<label>Hạn sử dụng (không bắt buộc)<span class="inline-date">' +
           '<input name="expiryDate" type="date" value="' + esc(p.expiryDate || '') + '">' +
-          '<button type="button" class="btn small" id="clear-exp">Xoá hạn</button></span></label>' +
+          '<button type="button" class="btn clear-btn" id="clear-exp"' + (p.expiryDate ? '' : ' hidden') + '>✕ Xoá</button></span></label>' +
         (function () {
           const r = window.AppDB.reminderOf(p, settings);
           return '<div class="rem-setting">' +
@@ -509,7 +682,12 @@
     const form = $('#product-form');
     const priceInput = form.elements.price;
     // iPhone: nút "Đặt lại" của ô ngày không xoá được giá trị, nên có nút riêng.
-    $('#clear-exp').addEventListener('click', (e) => { e.preventDefault(); form.elements.expiryDate.value = ''; toast('Đã xoá hạn sử dụng (nhớ bấm Lưu)'); });
+    const expInput = form.elements.expiryDate;
+    const clearExp = $('#clear-exp');
+    const syncClear = () => { clearExp.hidden = !expInput.value; };
+    expInput.addEventListener('input', syncClear);
+    expInput.addEventListener('change', syncClear);
+    clearExp.addEventListener('click', (e) => { e.preventDefault(); expInput.value = ''; syncClear(); toast('Đã xoá hạn sử dụng (nhớ bấm Lưu)'); });
 
     // Gợi ý ngày nhắc đầu tiên, cập nhật khi đổi số ngày.
     function updateRemHint() {
@@ -1123,6 +1301,7 @@
       if (h === '#/review') return await renderReview();
       if (h === '#/settings') return await renderSettings();
       if (h === '#/usage') return await renderUsage();
+      if (h === '#/spend') return await renderSpend();
       if (h === '#/suggest') return await renderSuggest();
       if (h === '#/gmail') return await renderGmail();
       return await renderList();

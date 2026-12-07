@@ -311,6 +311,56 @@ code { font-size: 12px; word-break: break-all; background: rgba(127,127,127,.12)
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 .lg-used { background: var(--brand); } .lg-red { background: rgba(198,40,40,.35); } .lg-today { border: 2px solid var(--brand); width: 6px !important; height: 6px !important; }
 .inline-date { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
-.inline-date input { flex: 1; margin-top: 0 !important; }
-.inline-date .btn { flex: none; }
+.inline-date input { flex: 1; min-width: 0; margin-top: 0 !important; height: 44px; }
+.inline-date .clear-btn { flex: none; height: 44px; margin: 0; padding: 0 14px; font-size: 15px; line-height: 44px;
+  background: rgba(198,40,40,.1); color: var(--err); }
 .tabbar a { font-size: 13px; }
+
+/* ---------- Bước 8: Chi tiêu ---------- */
+.tabbar a { font-size: 12.5px; }
+.sp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.sp-tiles div { background: rgba(127,127,127,.08); border-radius: 12px; padding: 10px 6px; text-align: center; }
+.sp-tiles .num { display: block; font-size: 19px; font-weight: 700; }
+.sp-tiles .lbl { display: block; }
+.up { color: var(--err); } .down { color: var(--ok); }
+.scal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.sc { aspect-ratio: 1; border: 0; border-radius: 10px; background: rgba(127,127,127,.06); color: var(--text); font: inherit; font-size: 13px; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.sc i { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--brand); }
+.sc.has { background: rgba(238,77,45,.12); } .sc.big { background: rgba(238,77,45,.28); }
+.sc.fut { color: var(--muted); background: transparent; opacity: .5; }
+.sc.blank { background: transparent; }
+.sc.today { outline: 2px solid var(--brand); outline-offset: -2px; }
+.sc.sel { outline: 2px solid var(--text); outline-offset: -2px; }
+.lg-has { background: rgba(238,77,45,.12); } .lg-big { background: rgba(238,77,45,.28); }
+.buy { list-style: none; margin: 0; padding: 0; }
+.buy li { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(127,127,127,.15); font-size: 15px; }
+.buy li:first-child { border-top: 0; }
+.buy .nm { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.buy .nm small { display: block; color: var(--muted); font-size: 12px; }
+.buy .pr { font-weight: 600; white-space: nowrap; }
+.tot { display: flex; justify-content: space-between; font-weight: 700; padding-top: 8px; border-top: 2px solid rgba(127,127,127,.2); margin-top: 4px; }
+.chart-hint { margin: -4px 0 12px; }
+.bars { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding: 0 4px; border-bottom: 1px solid rgba(127,127,127,.3); }
+.bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; }
+.bar span { font-size: 11px; color: var(--muted); margin-bottom: 3px; white-space: nowrap; }
+.bar div { width: 100%; background: rgba(238,77,45,.35); border-radius: 6px 6px 0 0; }
+.bar.on div { background: var(--brand); } .bar.on span { color: var(--text); font-weight: 700; }
+.bar-lbl { display: flex; gap: 10px; padding: 4px 4px 0; }
+.bar-lbl span { flex: 1; text-align: center; font-size: 12px; color: var(--muted); }
+.bar-lbl .on { color: var(--brand); font-weight: 700; }
+.hb { list-style: none; margin: 4px 0 0; padding: 0; }
+.hb li { margin: 4px 0; }
+.hb-row { display: block; width: 100%; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14px; color: var(--text); text-align: left; }
+.hb .row { display: flex; justify-content: space-between; gap: 8px; }
+.hb .track { display: block; height: 8px; background: rgba(127,127,127,.12); border-radius: 4px; margin-top: 4px; }
+.hb .fill { display: block; height: 8px; border-radius: 4px; }
+.hb .buy { margin: 4px 0 8px 10px; padding-left: 10px; border-left: 2px solid rgba(127,127,127,.2); }
+.pie-wrap { display: flex; gap: 16px; align-items: center; }
+.donut { width: 140px; height: 140px; border-radius: 50%; flex: none; position: relative; }
+.donut::after { content: ""; position: absolute; inset: 30px; background: var(--card); border-radius: 50%; }
+.donut b { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1; font-size: 15px; }
+.donut b small { font-size: 11px; color: var(--muted); font-weight: 400; }
+.lg { list-style: none; margin: 0; padding: 0; font-size: 13px; flex: 1; min-width: 0; }
+.lg li { display: flex; justify-content: space-between; gap: 6px; margin: 5px 0; }
+.lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }

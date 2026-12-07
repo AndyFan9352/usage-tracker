@@ -110,6 +110,20 @@
 - Ô `<input type="date">` trên iOS không có cách xoá đáng tin cậy: luôn kèm nút xoá riêng.
 - Lịch Usage đọc `usageLogs` theo index `usedDate` (between đầu/cuối tháng), bỏ qua log của món đã xoá.
 
+## Bước 8: Tab Chi tiêu
+
+**Đã làm**
+- Tab **Chi tiêu** (`#/spend`), nằm giữa Usage và Đánh giá. Chỉ tính món trong app có giá. Ngày chi là `addedAt`. Món đã ngừng theo dõi vẫn được tính. Món chưa nhập giá bị bỏ qua và có ghi chú số lượng.
+- Phần trên: 3 ô (tổng tháng, số món mua, % so với tháng trước, tăng màu đỏ, giảm màu xanh). Lịch tháng ghi số tiền gọn (350k, 1,2tr), ngày từ 1 triệu được tô đậm hơn. Chạm ngày để xem các món và tổng tiền ngày.
+- Biểu đồ cột 6 tháng gần nhất (tính tới tháng hiện tại). Chạm cột để xem tháng đó chia theo danh mục (thanh ngang). Chạm danh mục để xổ ra các món.
+- Biểu đồ tròn theo danh mục trong 6 tháng, vẽ bằng CSS `conic-gradient`, không cần thư viện. Nếu có hơn 6 danh mục thì gộp phần nhỏ thành "Các mục còn lại".
+- Trạng thái đang xem (tháng, ngày, cột, danh mục) lưu trong `sessionStorage`. Khi chạm, app vẽ lại và giữ nguyên vị trí cuộn.
+- Sửa nút Xoá hạn bị lệch: nút đổi thành "✕ Xoá", cao 44px bằng ô ngày, và chỉ hiện khi đang có hạn.
+
+**Lỗi dễ gặp, nên tránh**
+- Ô tháng có 0đ vẫn phải có cột rất thấp và nhãn "0", để không ai tưởng là thiếu dữ liệu.
+- Lát gộp không đặt tên "Danh mục khác", vì sẽ dễ nhầm với danh mục mặc định "Khác".
+
 ## Cấu trúc Parser Gmail Shopee
 - Người gửi `info@mail.shopee.vn`, tiêu đề `Đơn hàng #<mã> đã giao hàng thành công`. Dùng email "đã giao" thay vì "xác nhận đặt hàng" để không lấy đơn bị huỷ.
 - Câu mở đầu: `Đơn hàng #X của bạn đã được giao thành công ngày DD/MM/YYYY.` -> ngày giao.
