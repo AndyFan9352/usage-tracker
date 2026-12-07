@@ -32,3 +32,8 @@ Mở http://localhost:8000
 - [x] Bước 3: Mark down, tần suất 30 ngày, nhắc 14 ngày, ngừng theo dõi, xoá sản phẩm
 - [x] Bước 4: Đánh giá tiêu dùng + Export/Import JSON
 - [x] Bước 5: Quét Gmail đơn Shopee (cần Google Client ID, xem NHAT-KY.md)
+- [x] Bước 6: Hạn sử dụng, nhắc nhở từng món, tab Cài đặt
+- [x] Bước 7: Trang Sản phẩm mới (Tổng quan), tab Usage (lịch tháng), khung Thông tin, nút Xoá hạn
+- [ ] Bước 8: Tab Chi tiêu (lịch, cột 6 tháng, tròn theo danh mục)
+- [ ] Bước 9: Chuông thông báo trong app
+- [ ] Bước 10: Thông báo đẩy qua Cloudflare Worker

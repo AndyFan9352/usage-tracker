@@ -98,6 +98,18 @@
 - Công tắc bật/tắt làm bằng `<input type="checkbox">` + CSS `appearance: none`, không cần thư viện.
 - Nhãn 2 dòng trong lưới 2 cột làm lệch ô nhập: dùng `align-items: end`.
 
+## Bước 7: Trang Sản phẩm mới, tab Usage, khung Thông tin
+
+**Đã làm**
+- Trang Sản phẩm: khung **Tổng quan** 3 ô (Đang theo dõi / Cần dùng hôm nay / Hết hạn, sắp hết), chạm ô để cuộn tới phần tương ứng. Nhắc nhở gọn thành từng dòng với nút nhỏ. Gợi ý ngừng theo dõi thu thành 1 dòng mở trang `#/suggest`. Thẻ món bỏ dòng danh mục/giá. Nút Quét Gmail chuyển thành icon 📧 trên header (chỉ hiện ở tab Sản phẩm).
+- Tab **Usage** (`#/usage`): lịch tháng, ô có số = số món đã dùng ngày đó; ô đỏ = ngày đã qua không dùng món nào (tính từ ngày món đầu tiên vào app, không tô hôm nay). Chạm ngày để xem danh sách món, chỉ xem, sửa lượt dùng ở màn Chi tiết. Tháng/ngày đang xem lưu trong `sessionStorage`.
+- Màn Chi tiết: thay dòng mô tả bằng khung **Thông tin** (danh mục, nguồn, giá, ngày vào app, mã đơn, hạn dùng, nhắc, lần nhắc tới).
+- Sửa lỗi: không xoá được hạn sử dụng trên iPhone (nút "Đặt lại" của iOS không chạy) -> thêm nút **Xoá hạn** cạnh ô ngày, bấm Lưu sẽ ghi `expiryDate = null`.
+
+**Lỗi dễ gặp, nên tránh**
+- Ô `<input type="date">` trên iOS không có cách xoá đáng tin cậy: luôn kèm nút xoá riêng.
+- Lịch Usage đọc `usageLogs` theo index `usedDate` (between đầu/cuối tháng), bỏ qua log của món đã xoá.
+
 ## Cấu trúc Parser Gmail Shopee
 - Người gửi `info@mail.shopee.vn`, tiêu đề `Đơn hàng #<mã> đã giao hàng thành công`. Dùng email "đã giao" thay vì "xác nhận đặt hàng" để không lấy đơn bị huỷ.
 - Câu mở đầu: `Đơn hàng #X của bạn đã được giao thành công ngày DD/MM/YYYY.` -> ngày giao.

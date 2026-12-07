@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '0.6.0 (Bước 6)';
+  const APP_VERSION = '0.7.0 (Bước 7)';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -54,6 +54,7 @@
     document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
     $('#page-title').textContent = title;
     $('#hdr-add').hidden = title !== 'Sản phẩm';
+    $('#hdr-gmail').hidden = title !== 'Sản phẩm';
     window.scrollTo(0, 0);
   }
 
@@ -84,40 +85,44 @@
   function remindersHtml(rem) {
     let html = '';
     if (rem.due.length) {
-      html += '<section class="card banner warn-banner"><h2>Cần dùng hôm nay</h2><ul class="rem-list">' +
+      html += '<section class="card banner warn-banner" id="sec-due"><h2>Cần dùng hôm nay</h2><ul class="mini">' +
         rem.due.map((r) =>
-          '<li data-id="' + esc(r.product.id) + '"><a href="#/p/' + esc(r.product.id) + '"><strong>' + esc(r.product.name) + '</strong><span class="muted small"> · ' +
-            (r.lastUsed ? r.idle + ' ngày chưa dùng' : 'chưa dùng lần nào (' + r.age + ' ngày)') + '</span></a>' +
-          '<div class="rem-actions"><button class="btn small" data-act="use">Đã dùng hôm nay</button>' +
-          '<button class="btn small" data-act="snooze">Nhắc lại mai</button>' +
-          '<button class="btn small ghost" data-act="skip">Bỏ qua lần này</button></div></li>').join('') +
+          '<li data-id="' + esc(r.product.id) + '"><a class="nm" href="#/p/' + esc(r.product.id) + '">' + esc(r.product.name) +
+            ' <span class="small muted">· ' + (r.lastUsed ? r.idle + ' ngày chưa dùng' : 'chưa dùng lần nào (' + r.age + ' ngày)') + '</span></a>' +
+          '<span class="mini-acts"><button class="chip-btn" data-act="use">Đã dùng hôm nay</button>' +
+          '<button class="chip-btn" data-act="snooze">Nhắc lại mai</button>' +
+          '<button class="chip-btn ghost" data-act="skip">Bỏ qua lần này</button></span></li>').join('') +
         '</ul></section>';
     }
     if (rem.expiry.length) {
-      html += '<section class="card banner exp-banner"><h2>Hết hạn / sắp hết hạn</h2><ul class="rem-list">' +
+      html += '<section class="card banner exp-banner" id="sec-exp"><h2>Hết hạn / sắp hết hạn</h2><ul class="mini">' +
         rem.expiry.map((r) =>
-          '<li data-id="' + esc(r.product.id) + '"><a href="#/p/' + esc(r.product.id) + '"><strong>' + esc(r.product.name) + '</strong>' + expiryTag(r) +
-            '<span class="muted small"> · ' + DateUtil.formatVN(r.product.expiryDate).slice(0, 5) + '</span></a>' +
-          (r.kind === 'expired' ? '<div class="rem-actions"><button class="btn small" data-act="stop">Ngừng theo dõi</button>' +
-            '<button class="btn small ghost" data-act="expkeep">Bỏ qua</button></div>' : '') + '</li>').join('') +
+          '<li data-id="' + esc(r.product.id) + '"><a class="nm" href="#/p/' + esc(r.product.id) + '">' + esc(r.product.name) + expiryTag(r) +
+            ' <span class="small muted">· ' + DateUtil.formatVN(r.product.expiryDate).slice(0, 5) + '</span></a>' +
+          (r.kind === 'expired' ? '<span class="mini-acts"><button class="chip-btn" data-act="stop">Ngừng theo dõi</button>' +
+            '<button class="chip-btn ghost" data-act="expkeep">Bỏ qua</button></span>' : '') + '</li>').join('') +
         '</ul></section>';
     }
     if (rem.stopSuggest.length) {
-      html += '<section class="card banner"><h2>Gợi ý ngừng theo dõi</h2><p class="small muted">Các món đã vào app hơn ' + window.AppDB.RULES.STOP_SUGGEST_DAYS + ' ngày. Bạn tự quyết định có ngừng theo dõi hay không.</p><ul class="rem-list">' +
-        rem.stopSuggest.map((r) =>
-          '<li data-id="' + esc(r.product.id) + '"><a href="#/p/' + esc(r.product.id) + '"><strong>' + esc(r.product.name) + '</strong><span class="muted small"> · ' + r.age + ' ngày · ' + usageLine(r.stats) + '</span></a>' +
-          '<div class="rem-actions"><button class="btn small" data-act="stop">Ngừng theo dõi</button>' +
-          '<button class="btn small ghost" data-act="keep">Bỏ qua</button></div></li>').join('') +
-        '</ul></section>';
+      html += '<a class="linkrow" href="#/suggest"><span>💡 Gợi ý ngừng theo dõi (' + rem.stopSuggest.length + ')</span><span class="muted">›</span></a>';
     }
     return html;
+  }
+
+  function overviewHtml(all, rem) {
+    const tracking = all.filter((p) => p.status !== 'stopped').length;
+    return '<section class="card"><h2>Tổng quan</h2><div class="ov">' +
+      '<button data-jump="" class="ov-tile"><span class="num">' + tracking + '</span><span class="lbl">Đang theo dõi</span></button>' +
+      '<button data-jump="sec-due" class="ov-tile warn"><span class="num">' + rem.due.length + '</span><span class="lbl">Cần dùng hôm nay</span></button>' +
+      '<button data-jump="sec-exp" class="ov-tile red"><span class="num">' + rem.expiry.length + '</span><span class="lbl">Hết hạn / sắp hết</span></button>' +
+      '</div></section>';
   }
 
   async function renderList() {
     setTab('products', 'Sản phẩm');
     const A = window.AppDB;
     const today = DateUtil.todayYMD();
-    const { cats, catMap, srcMap } = await loadLookups();
+    const { cats } = await loadLookups();
     const settings = await A.getSettings();
     const [all, stats, rem] = await Promise.all([
       A.db.products.orderBy('addedAt').reverse().toArray(), A.getUsageStats(today), A.getReminders(today),
@@ -136,14 +141,10 @@
       })).join('');
 
     const items = shown.map((p) => {
-      const cat = catMap.get(p.categoryId);
-      const src = srcMap.get(p.sourceId);
       const st = stats.get(p.id) || A.EMPTY_STATS;
       const canUse = p.status !== 'stopped';
       return '<li class="product" data-id="' + esc(p.id) + '"><a class="p-link" href="#/p/' + esc(p.id) + '">' +
         '<span class="p-name">' + esc(p.name) + expiryTag(A.expiryState(p, today, settings)) + (p.satisfaction ? ' <span class="sat-tag sat-' + p.satisfaction + '">' + p.satisfaction + '</span>' : '') + '</span>' +
-        '<span class="p-meta">' + esc(cat ? cat.name : '?') + ' · ' + esc(src ? src.name : '?') +
-          (p.price !== null && p.price !== undefined ? ' · ' + formatPrice(p.price) : '') + '</span>' +
         '<span class="p-usage' + (st.count30 ? '' : ' none') + '">' + usageLine(st) + '</span></a>' +
         (canUse ? '<button class="use-btn' + (st.usedToday ? ' done' : '') + '" data-act="use" aria-label="' + (st.usedToday ? 'Đã dùng hôm nay' : 'Đánh dấu dùng hôm nay') + '">' +
           (st.usedToday ? '✓' : '') + '<span>' + (st.usedToday ? 'Hôm nay' : 'Dùng') + '</span></button>' : '') +
@@ -156,8 +157,7 @@
 
     view().innerHTML =
       (!isStandalone() && isIOS() ? installHint() : '') +
-      (showStopped ? '' : remindersHtml(rem)) +
-      (showStopped ? '' : '<a class="btn block gmail-entry" href="#/gmail">📧 Quét Gmail đơn Shopee</a>') +
+      (showStopped ? '' : overviewHtml(all, rem) + remindersHtml(rem)) +
       '<div class="seg"><button data-stopped="0" class="' + (showStopped ? '' : 'on') + '">Đang theo dõi</button>' +
         '<button data-stopped="1" class="' + (showStopped ? 'on' : '') + '">Ngừng theo dõi (' + stoppedCount + ')</button></div>' +
       (products.length ? '<div class="chips scroll">' + chips + '</div>' : '') +
@@ -167,6 +167,11 @@
     view().querySelectorAll('.filter').forEach((b) => b.addEventListener('click', () => {
       sessionStorage.setItem('filterCat', b.dataset.cat);
       renderList();
+    }));
+    view().querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => {
+      const target = b.dataset.jump ? document.getElementById(b.dataset.jump) : $('.seg');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else toast('Không có món nào');
     }));
     view().querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
       sessionStorage.setItem('showStopped', b.dataset.stopped);
@@ -213,6 +218,106 @@
     }));
   }
 
+  // ---------------- Gợi ý ngừng theo dõi ----------------
+  async function renderSuggest() {
+    setTab('products', 'Gợi ý ngừng theo dõi');
+    const A = window.AppDB;
+    const rem = await A.getReminders(DateUtil.todayYMD());
+    view().innerHTML = '<a class="back-link" href="#/">‹ Sản phẩm</a>' +
+      (rem.stopSuggest.length
+        ? '<section class="card banner"><p class="small muted">Các món đã vào app hơn ' + A.RULES.STOP_SUGGEST_DAYS + ' ngày. Bạn tự quyết định có ngừng theo dõi hay không.</p><ul class="rem-list">' +
+          rem.stopSuggest.map((r) =>
+            '<li data-id="' + esc(r.product.id) + '"><a href="#/p/' + esc(r.product.id) + '"><strong>' + esc(r.product.name) + '</strong><span class="muted small"> · ' + r.age + ' ngày · ' + usageLine(r.stats) + '</span></a>' +
+            '<div class="rem-actions"><button class="btn small" data-act="stop">Ngừng theo dõi</button>' +
+            '<button class="btn small ghost" data-act="keep">Bỏ qua</button></div></li>').join('') + '</ul></section>'
+        : '<div class="card empty"><p>Không còn gợi ý nào.</p></div>');
+    view().querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
+      const id = b.closest('[data-id]').dataset.id;
+      if (b.dataset.act === 'stop') { await A.setTracking(id, false); toast('Đã chuyển sang Ngừng theo dõi'); }
+      else { await A.dismissStopSuggest(id); toast('Đã bỏ qua gợi ý'); }
+      renderSuggest();
+    }));
+  }
+
+  // ---------------- Usage: lịch tháng ----------------
+  const MONTH_DAYS = (y, m) => new Date(y, m, 0).getDate();
+  const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+  async function renderUsage() {
+    setTab('usage', 'Usage');
+    const A = window.AppDB;
+    const today = DateUtil.todayYMD();
+    let month = sessionStorage.getItem('usageMonth') || today.slice(0, 7);
+    let selected = sessionStorage.getItem('usageDay') || today;
+    const [y, m] = month.split('-').map(Number);
+    const first = month + '-01';
+    const nDays = MONTH_DAYS(y, m);
+    const last = month + '-' + String(nDays).padStart(2, '0');
+
+    const [products, logs] = await Promise.all([
+      A.db.products.toArray(),
+      A.db.usageLogs.where('usedDate').between(first, last, true, true).toArray(),
+    ]);
+    const pMap = new Map(products.map((p) => [p.id, p]));
+    const firstDay = products.reduce((min, p) => (!min || p.addedAt < min ? p.addedAt : min), null);
+    const byDay = new Map();
+    for (const l of logs) {
+      if (!pMap.has(l.productId)) continue;
+      if (!byDay.has(l.usedDate)) byDay.set(l.usedDate, []);
+      byDay.get(l.usedDate).push(pMap.get(l.productId));
+    }
+
+    const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<span class="uc blank"></span>';
+    let usedDays = 0;
+    let pastDays = 0;
+    for (let d = 1; d <= nDays; d++) {
+      const ymd = month + '-' + String(d).padStart(2, '0');
+      const n = (byDay.get(ymd) || []).length;
+      const future = ymd > today;
+      const red = !future && ymd < today && firstDay && ymd >= firstDay && n === 0;
+      if (n) usedDays++;
+      if (!future && firstDay && ymd >= firstDay) pastDays++;
+      cells += '<button class="uc' + (future ? ' fut' : '') + (red ? ' red' : '') + (ymd === today ? ' today' : '') + (ymd === selected ? ' sel' : '') +
+        '" data-day="' + ymd + '"' + (future ? ' disabled' : '') + '>' + d + (n ? '<b>' + n + '</b>' : '') + '</button>';
+    }
+
+    const dayItems = (byDay.get(selected) || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    const [sy, sm, sd] = selected.split('-').map(Number);
+    const selInMonth = selected.slice(0, 7) === month;
+    const dayCard = selInMonth
+      ? '<section class="card"><h2>' + WEEKDAY[new Date(sy, sm - 1, sd).getDay()] + ', ' + DateUtil.formatVN(selected) + ' · ' + dayItems.length + ' món</h2>' +
+        (dayItems.length
+          ? '<ul class="mini">' + dayItems.map((p) => '<li><a class="nm" href="#/p/' + esc(p.id) + '">' + esc(p.name) + '</a><span class="muted">›</span></li>').join('') + '</ul>' +
+            '<p class="small muted kv-note">Chạm tên món để mở Chi tiết (thêm/bớt lượt dùng ở đó).</p>'
+          : '<p class="small muted">' + (selected > today ? 'Ngày trong tương lai.' : 'Không dùng món nào.') + '</p>') + '</section>'
+      : '';
+
+    view().innerHTML =
+      '<section class="card"><div class="mhead"><button id="m-prev" aria-label="Tháng trước">‹</button><strong>Tháng ' + m + '/' + y + '</strong>' +
+        '<button id="m-next" aria-label="Tháng sau"' + (month >= today.slice(0, 7) ? ' disabled' : '') + '>›</button></div>' +
+        '<div class="cal-head"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>' +
+        '<div class="ucal">' + cells + '</div>' +
+        '<div class="legend"><span><i class="lg-used"></i>số món đã dùng</span><span><i class="lg-red"></i>không dùng món nào</span><span><i class="lg-today"></i>hôm nay</span></div>' +
+        '<p class="small muted kv-note">Tháng này: <strong>' + logs.length + ' lượt</strong> · ' + usedDays + '/' + pastDays + ' ngày có dùng</p>' +
+      '</section>' + dayCard;
+
+    const go = (delta) => {
+      const d = new Date(y, m - 1 + delta, 1);
+      const nm = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      sessionStorage.setItem('usageMonth', nm);
+      sessionStorage.setItem('usageDay', nm === today.slice(0, 7) ? today : nm + '-01');
+      renderUsage();
+    };
+    $('#m-prev').addEventListener('click', () => go(-1));
+    $('#m-next').addEventListener('click', () => go(1));
+    view().querySelectorAll('[data-day]').forEach((c) => c.addEventListener('click', () => {
+      sessionStorage.setItem('usageDay', c.dataset.day);
+      renderUsage();
+    }));
+  }
+
   // ---------------- Chi tiết sản phẩm + lịch dùng ----------------
   async function renderDetail(id) {
     const A = window.AppDB;
@@ -256,9 +361,7 @@
     view().innerHTML =
       '<section class="card">' +
         '<h2 class="detail-name">' + esc(p.name) + expiryTag(ex) + (stopped ? ' <span class="tag">ngừng theo dõi</span>' : '') + '</h2>' +
-        '<p class="muted small">' + esc(cat ? cat.name : '?') + ' · ' + esc(src ? src.name : '?') +
-          (p.price !== null && p.price !== undefined ? ' · ' + formatPrice(p.price) : '') +
-          ' · vào app ' + DateUtil.formatVN(p.addedAt) + '</p>' +
+
         '<div class="stats three">' +
           '<div><span class="num">' + st.count30 + '</span><span class="lbl">30 ngày qua</span></div>' +
           '<div><span class="num">' + st.total + '</span><span class="lbl">Tổng lượt</span></div>' +
@@ -271,9 +374,14 @@
           ' (' + -ex.left + ' ngày trước). Bạn có muốn ngừng theo dõi?</p>' +
           '<div class="rem-actions"><button class="btn small" id="exp-stop">Ngừng theo dõi</button><button class="btn small ghost" id="exp-keep">Bỏ qua</button></div></section>'
         : '') +
-      '<section class="card"><h2>Hạn dùng &amp; nhắc nhở</h2><dl class="kv">' +
+      '<section class="card"><h2>Thông tin</h2><dl class="kv">' +
+        '<dt>Danh mục</dt><dd>' + esc(cat ? cat.name : '?') + '</dd>' +
+        '<dt>Nguồn mua</dt><dd>' + esc(src ? src.name : '?') + '</dd>' +
+        '<dt>Giá đã trả</dt><dd>' + (p.price !== null && p.price !== undefined ? formatPrice(p.price) : 'Không có') + '</dd>' +
+        '<dt>Ngày vào app</dt><dd>' + DateUtil.formatVN(p.addedAt) + '</dd>' +
+        (p.orderId ? '<dt>Mã đơn</dt><dd>' + esc(p.orderId) + '</dd>' : '') +
         '<dt>Hạn sử dụng</dt><dd>' + (p.expiryDate ? DateUtil.formatVN(p.expiryDate) : 'Không có') + '</dd>' +
-        '<dt>Nhắc sử dụng</dt><dd>' + (rcfg.enabled ? 'Bật · sau ' + rcfg.start + ' ngày, lặp mỗi ' + rcfg.interval + ' ngày' : 'Tắt') + '</dd>' +
+        '<dt>Nhắc sử dụng</dt><dd>' + (rcfg.enabled ? 'Bật · sau ' + rcfg.start + ', lặp ' + rcfg.interval + ' ngày' : 'Tắt') + '</dd>' +
         (nextRem && !stopped ? '<dt>Lần nhắc tới</dt><dd>' + (nextRem <= today ? 'Hôm nay' : DateUtil.formatVN(nextRem)) + ' (nếu không dùng)</dd>' : '') +
       '</dl><p class="small muted kv-note">Sửa ở nút "Sửa thông tin" cuối trang.</p></section>' +
       '<section class="card"><h2>Bạn thấy món này thế nào?</h2><div class="sat-pick">' +
@@ -378,8 +486,9 @@
         '<label>Ngày đưa vào app <span class="req">*</span>' +
           '<input name="addedAt" type="date" max="' + today + '" value="' + esc(p.addedAt) + '" required></label>' +
         '<p class="small muted">Mốc này dùng để tính chi tiêu và ngày bắt đầu nhắc. Món mua từ trước thì chọn ngày nhận hàng.</p>' +
-        '<label>Hạn sử dụng (không bắt buộc)' +
-          '<input name="expiryDate" type="date" value="' + esc(p.expiryDate || '') + '"></label>' +
+        '<label>Hạn sử dụng (không bắt buộc)<span class="inline-date">' +
+          '<input name="expiryDate" type="date" value="' + esc(p.expiryDate || '') + '">' +
+          '<button type="button" class="btn small" id="clear-exp">Xoá hạn</button></span></label>' +
         (function () {
           const r = window.AppDB.reminderOf(p, settings);
           return '<div class="rem-setting">' +
@@ -399,6 +508,8 @@
 
     const form = $('#product-form');
     const priceInput = form.elements.price;
+    // iPhone: nút "Đặt lại" của ô ngày không xoá được giá trị, nên có nút riêng.
+    $('#clear-exp').addEventListener('click', (e) => { e.preventDefault(); form.elements.expiryDate.value = ''; toast('Đã xoá hạn sử dụng (nhớ bấm Lưu)'); });
 
     // Gợi ý ngày nhắc đầu tiên, cập nhật khi đổi số ngày.
     function updateRemHint() {
@@ -1011,6 +1122,8 @@
       if (h === '#/info') return await renderInfo();
       if (h === '#/review') return await renderReview();
       if (h === '#/settings') return await renderSettings();
+      if (h === '#/usage') return await renderUsage();
+      if (h === '#/suggest') return await renderSuggest();
       if (h === '#/gmail') return await renderGmail();
       return await renderList();
     } catch (err) {
