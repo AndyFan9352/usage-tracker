@@ -15,7 +15,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '1.1.1';
+  const APP_VERSION = '1.1.2';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);

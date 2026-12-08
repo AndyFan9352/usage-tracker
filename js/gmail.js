@@ -13,9 +13,10 @@
   const QUERY = 'from:info@mail.shopee.vn subject:"giao hàng thành công"';
 
   async function getClientId() {
-    const fromConfig = (global.APP_CONFIG && global.APP_CONFIG.GOOGLE_CLIENT_ID) || '';
-    if (fromConfig) return fromConfig;
-    return (await global.AppDB.getMeta('googleClientId')) || '';
+    // Ưu tiên Client ID dán trong app; không có thì dùng Client ID ghi sẵn trong js/config.js.
+    const saved = await global.AppDB.getMeta('googleClientId');
+    if (saved) return saved;
+    return (global.APP_CONFIG && global.APP_CONFIG.GOOGLE_CLIENT_ID) || '';
   }
 
   async function setClientId(id) {
