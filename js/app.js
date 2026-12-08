@@ -15,7 +15,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '1.1.0 (giao diện xanh)';
+  const APP_VERSION = '1.1.1';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -1115,8 +1115,14 @@
           '<p class="small muted">Google sẽ báo "Google chưa xác minh ứng dụng này" vì đây là app cá nhân. Bấm <strong>Tiếp tục</strong>, rồi tick ô cho phép đọc email.</p>' +
           '<button id="btn-login" class="btn primary block">Đăng nhập Google</button>' +
         '</section>' +
+        '<section class="card"><h2>Client ID đang dùng</h2><p class="small cid-show">' + esc(clientId) + '</p>' +
+          '<button class="btn small" id="copy-cid">📋 Chép Client ID</button></section>' +
         '<p class="footnote"><a href="#" id="reset-cid">Đổi Google Client ID</a></p>';
       $('#btn-login').addEventListener('click', () => G.login().catch((err) => toast(err.message)));
+      $('#copy-cid').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(clientId); toast('Đã chép Client ID'); }
+        catch (err) { toast('Không chép được, hãy giữ ngón tay lên dòng chữ để chép'); }
+      });
       $('#reset-cid').addEventListener('click', async (e) => {
         e.preventDefault();
         if (!confirm('Xoá Client ID đang dùng để nhập lại?')) return;

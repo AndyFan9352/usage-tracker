@@ -439,3 +439,4 @@ code { font-size: 12px; word-break: break-all; background: rgba(127,127,127,.12)
 .sc.has { background: rgba(var(--brand-rgb), .2); } .sc.big { background: rgba(var(--brand-rgb), .42); }
 .lg-has { background: rgba(var(--brand-rgb), .2); } .lg-big { background: rgba(var(--brand-rgb), .42); }
 .sc i { color: var(--brand); }
+.cid-show { word-break: break-all; -webkit-user-select: all; user-select: all; font-family: ui-monospace, Menlo, monospace; background: rgba(127,127,127,.1); padding: 8px 10px; border-radius: 10px; }
