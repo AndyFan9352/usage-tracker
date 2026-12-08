@@ -169,7 +169,7 @@
 
 **Lỗi dễ gặp, nên tránh**
 - Header trang Sản phẩm có nhiều nút nên dòng ngày bị xuống hàng: chỉ ghi ngày, kèm `white-space: nowrap`.
-- iPhone giữ icon cũ trên màn hình chính. Muốn thấy icon mới phải xoá app khỏi màn hình chính rồi thêm lại (dữ liệu vẫn còn, vì dữ liệu gắn với địa chỉ web).
+- iPhone giữ icon cũ trên màn hình chính. Muốn có icon mới phải xoá app rồi thêm lại. CẨN THẬN: trên iPhone, mỗi app ở màn hình chính có kho dữ liệu riêng, nên xoá app là MẤT dữ liệu. Phải Sao lưu (xuất file) trước, thêm lại app, rồi Nhập file. Sau đó dán lại địa chỉ Worker, bật lại thông báo đẩy và nhập lại Google Client ID (những phần này không nằm trong file sao lưu).
 
 ## Cấu trúc Parser Gmail Shopee
 - Người gửi `info@mail.shopee.vn`, tiêu đề `Đơn hàng #<mã> đã giao hàng thành công`. Dùng email "đã giao" thay vì "xác nhận đặt hàng" để không lấy đơn bị huỷ.
