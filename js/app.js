@@ -15,7 +15,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '1.0.0 (Bước 10)';
+  const APP_VERSION = '1.1.0 (giao diện xanh)';
   const SAT_LABEL = { Good: '😊 Good', OK: '😐 OK', Bad: '😞 Bad' };
   const NEW_OPTION = '__new__';
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -324,7 +324,7 @@
 
   // ---------------- Chi tiêu ----------------
   // Chỉ tính món trong app có giá; ngày chi = addedAt; gồm cả món đã ngừng theo dõi.
-  const PIE_COLORS = ['#ee4d2d', '#2a7de1', '#2e9d5b', '#f2a516', '#8e5bd6', '#9aa0a6'];
+  const PIE_COLORS = ['#10b981', '#2a7de1', '#f2a516', '#e11d48', '#8e5bd6', '#9aa0a6'];
 
   /** 350000 -> "350k", 1250000 -> "1,3tr" */
   function shortMoney(n) {

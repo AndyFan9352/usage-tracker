@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Usage Tracker</title>
   <meta name="description" content="Theo dõi mức độ sử dụng đồ đã mua. Dữ liệu lưu 100% trên máy.">
-  <meta name="theme-color" content="#ee4d2d">
+  <meta name="theme-color" content="#10b981">
   <link rel="manifest" href="manifest.webmanifest">
   <!-- iPhone: cho phép chạy toàn màn hình khi mở từ màn hình chính -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,8 +19,11 @@
 <body>
   <header class="app-header">
     <div>
-      <h1 id="page-title">Usage Tracker</h1>
-      <span class="today">Hôm nay: <strong id="today">…</strong></span>
+      <img class="hdr-logo" src="icons/logo.svg" alt="">
+      <div class="hdr-title">
+        <h1 id="page-title">Usage Tracker</h1>
+        <span class="today"><strong id="today">…</strong></span>
+      </div>
     </div>
     <div class="hdr-icons">
       <a id="hdr-gmail" class="hdr-ic" href="#/gmail" aria-label="Quét Gmail đơn Shopee" hidden>📧</a>
@@ -32,11 +35,11 @@
   <main id="view" class="container"></main>
 
   <nav class="tabbar" aria-label="Điều hướng">
-    <a href="#/" data-tab="products">Sản phẩm</a>
-    <a href="#/usage" data-tab="usage">Usage</a>
-    <a href="#/spend" data-tab="spend">Chi tiêu</a>
-    <a href="#/review" data-tab="review">Đánh giá</a>
-    <a href="#/settings" data-tab="settings">Cài đặt</a>
+    <a href="#/" data-tab="products"><span class="ti">📦</span>Sản phẩm</a>
+    <a href="#/usage" data-tab="usage"><span class="ti">📅</span>Usage</a>
+    <a href="#/spend" data-tab="spend"><span class="ti">💰</span>Chi tiêu</a>
+    <a href="#/review" data-tab="review"><span class="ti">⭐</span>Đánh giá</a>
+    <a href="#/settings" data-tab="settings"><span class="ti">⚙️</span>Cài đặt</a>
   </nav>
 
   <div id="toast" class="toast" role="status" hidden></div>

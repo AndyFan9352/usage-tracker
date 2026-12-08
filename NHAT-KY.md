@@ -160,6 +160,17 @@
 - iPhone chỉ cho push khi app được mở từ màn hình chính (iOS 16.4+). Xin quyền phải nằm trong sự kiện bấm của người dùng.
 - Headless Chrome không có dịch vụ push. Khi kiểm thử: giả lập `pushManager.subscribe` và gửi push vào service worker bằng CDP `ServiceWorker.deliverPushMessage`.
 
+## Đổi giao diện: "Xanh tươi, bo tròn" (v1.1.0)
+
+**Đã làm**
+- Andy chọn phương án B trong 3 mẫu. Màu chính `#059669` (nút) và chuyển màu `#10b981 → #059669` (header). Nền xanh bạc hà `#ecfdf5`, bo góc 20px, chữ `ui-rounded` (font bo tròn có sẵn trên iPhone, không cần tải). Chế độ tối có bảng màu xanh riêng.
+- Màu nhạt dùng `rgba(var(--brand-rgb), x)`, nên muốn đổi màu chỉ cần sửa vài biến trong `:root`.
+- Logo mới là túi mua sắm có dấu tick (`icons/logo.svg`), hiện ở header. Icon PNG (192, 512, maskable, apple-touch) được vẽ từ SVG bằng Chrome headless. Tab dưới có thêm icon.
+
+**Lỗi dễ gặp, nên tránh**
+- Header trang Sản phẩm có nhiều nút nên dòng ngày bị xuống hàng: chỉ ghi ngày, kèm `white-space: nowrap`.
+- iPhone giữ icon cũ trên màn hình chính. Muốn thấy icon mới phải xoá app khỏi màn hình chính rồi thêm lại (dữ liệu vẫn còn, vì dữ liệu gắn với địa chỉ web).
+
 ## Cấu trúc Parser Gmail Shopee
 - Người gửi `info@mail.shopee.vn`, tiêu đề `Đơn hàng #<mã> đã giao hàng thành công`. Dùng email "đã giao" thay vì "xác nhận đặt hàng" để không lấy đơn bị huỷ.
 - Câu mở đầu: `Đơn hàng #X của bạn đã được giao thành công ngày DD/MM/YYYY.` -> ngày giao.
